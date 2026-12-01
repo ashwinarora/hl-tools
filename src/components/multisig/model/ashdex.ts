@@ -56,8 +56,29 @@ export function ashdexTreasuryLink(
 }
 
 /**
- * Whether an API wallet's name is one Ashdex gave it ("ashdex 1a2b"): only
- * those get a link to Ashdex, so a bot's API wallet is not sent there.
+ * The link that hands a trading key to Ashdex: the treasury's page there,
+ * with the key after "#". A browser sends nothing after "#" to any server, and
+ * Ashdex takes it out of the address bar as the page opens. Whoever has the
+ * link can trade with the key: it is built at the click, never put in the page.
+ */
+export function ashdexHandoffLink(
+	origin: string,
+	at: {
+		readonly network: Network;
+		readonly treasury: string;
+		readonly agent: string;
+		readonly privateKey: string;
+	},
+): string {
+	const url = new URL(ashdexTreasuryLink(origin, at));
+	url.hash = `key=${at.privateKey.toLowerCase()}`;
+	return url.toString();
+}
+
+/**
+ * Whether an API wallet's name is one for trading in Ashdex ("ashdex 7b67a1",
+ * or "ashdex 1a2b" from keys Ashdex made before): only those get a link to
+ * Ashdex, so a bot's API wallet is not sent there.
  */
 export function isAshdexName(name: string): boolean {
 	return /^ashdex(\s|$)/i.test(name);

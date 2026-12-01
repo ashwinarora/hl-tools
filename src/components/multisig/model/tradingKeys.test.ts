@@ -14,6 +14,7 @@ import {
 	loadTradingKey,
 	noteHandover,
 	noteProposal,
+	removeTradingKey,
 	sweepTradingKeys,
 } from "./tradingKeyStore";
 import {
@@ -43,6 +44,7 @@ const key = (over: Partial<TradingKey> = {}): TradingKey => ({
 	digests: [],
 	handedOverAt: null,
 	validUntil: null,
+	removedAt: null,
 	...over,
 });
 const states = (...e: [Hex, ProposalState][]) => new Map(e);
@@ -126,6 +128,19 @@ describe("when a key is deleted", () => {
 		);
 		expect(ending(k, states([D1, "over"], [D2, "open"]), NOW)).toBeNull();
 	});
+	it("what stays after a handover goes once its approval ends, or after 180 days with none named", () => {
+		const note = key({
+			privateKey: null,
+			handedOverAt: NOW,
+			removedAt: NOW + DAY,
+			validUntil: NOW + 30 * DAY,
+		});
+		expect(ending(note, states(), NOW + 30 * DAY - 1)).toBeNull();
+		expect(ending(note, states(), NOW + 30 * DAY)).toBe("note-ended");
+		const open = { ...note, validUntil: null };
+		expect(ending(open, states(), NOW + DAY + 180 * DAY - 1)).toBeNull();
+		expect(ending(open, states(), NOW + DAY + 180 * DAY)).toBe("note-ended");
+	});
 	it("an approved key never handed over is kept, and one this browser holds no proposal of is never guessed away", () => {
 		expect(
 			ending(key({ digests: [D1] }), states([D1, "accepted"]), NOW + 30 * DAY),
@@ -203,9 +218,27 @@ describe("the store", () => {
 		]);
 		expect(await listTradingKeys()).toEqual([]);
 	});
+	it("a day after the handover the key goes and its note stays; Remove now does the same at once", async () => {
+		const k = await keyForForm(at, NOW);
+		await noteHandover(k.address, NOW);
+		await sweepTradingKeys(NOW + HELD_AFTER_HANDOFF_MS);
+		expect(await loadTradingKey(k.address)).toMatchObject({
+			privateKey: null,
+			handedOverAt: NOW,
+			removedAt: NOW + HELD_AFTER_HANDOFF_MS,
+		});
+		const other = await keyForForm({ ...at, signer: B }, NOW);
+		await noteHandover(other.address, NOW);
+		await removeTradingKey(other.address, NOW + 5);
+		expect((await loadTradingKey(other.address))?.privateKey).toBeNull();
+		// never handed over: nothing of it stays
+		const third = await keyForForm({ ...at, network: "mainnet" }, NOW);
+		await removeTradingKey(third.address, NOW + 5);
+		expect(await loadTradingKey(third.address)).toBeNull();
+	});
 	it("the key is in no proposal document", async () => {
 		const k = await keyForForm(at, NOW);
 		const text = encodeProposal(makeProposal({ title: k.address }));
-		expect(text.toLowerCase()).not.toContain(k.privateKey.slice(2));
+		expect(text.toLowerCase()).not.toContain(String(k.privateKey).slice(2));
 	});
 });

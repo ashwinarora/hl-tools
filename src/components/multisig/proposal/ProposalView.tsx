@@ -4,6 +4,7 @@ import {
 	describeAction,
 	type Hex,
 	type Issue,
+	isAgentRemoval,
 	orderMark,
 	overtakenBy,
 	type Proposal,
@@ -34,6 +35,7 @@ import { useRecord } from "../live/useRecord";
 import { useSignerChecks } from "../live/useSignerChecks";
 import { useTokenList } from "../live/useTokenList";
 import { amountWarnings } from "../model/actions";
+import { ashdexOrigin, isAshdexName } from "../model/ashdex";
 import { explorerTxUrl } from "../model/chain/columns";
 import { ledgerEvidence } from "../model/chain/match";
 import { laterSends, shutOutByTx } from "../model/chain/overtaken";
@@ -68,6 +70,7 @@ import {
 	type WalletRole,
 } from "../model/stage";
 import { SEND_ANSWER } from "../model/toasts";
+import { TRADING_CARD, tradingCardView } from "../model/trading";
 import { TreasuryNames, Who } from "../names/Names";
 import { Sentence } from "../names/Sentence";
 import { CostNote } from "../propose/ActionFields";
@@ -89,6 +92,7 @@ import { useNow, When } from "../shell/live";
 import { ShellPage } from "../shell/ShellPage";
 import { Split } from "../shell/Split";
 import { TitleHeading } from "../shell/TitleHeading";
+import { useSweepTradingKeys, useTradingKey } from "../shell/useTradingKeys";
 import { AffectedList } from "../signers/AffectedList";
 import { useAffected } from "../signers/useAffected";
 import { TreasuryStrip } from "../TreasuryStrip";
@@ -97,7 +101,6 @@ import { useTreasuryNames } from "../treasuryName";
 import { useLiveTreasuryState } from "../useTreasuryState";
 import { useWalletSigner } from "../useWalletSigner";
 import { ActionBar } from "./ActionBar";
-import { AshdexCard } from "./AshdexCard";
 import { CopyNotes } from "./CopyNotes";
 import { FirstSign } from "./FirstSign";
 import { LikeWaiting } from "./LikeWaiting";
@@ -110,6 +113,7 @@ import { SignaturesPanel } from "./SignaturesPanel";
 import { StageCallout } from "./StageCallout";
 import { TellCoSigners } from "./TellCoSigners";
 import { TimelineCard } from "./TimelineCard";
+import { TradingCard } from "./TradingCard";
 import type { ProposalDoc } from "./useProposalDoc";
 import { useStakingStep } from "./useStakingStep";
 import { useVaultStep } from "./useVaultStep";
@@ -598,6 +602,49 @@ export function ProposalView({
 		</Link>
 	);
 
+	// an API wallet to trade with in Ashdex: whose key, whether this browser holds it
+	const approval = proposal.payload.action;
+	const tradingAgent =
+		approval.type === "approveAgent" &&
+		!isAgentRemoval(approval) &&
+		typeof approval.agentAddress === "string"
+			? approval.agentAddress
+			: null;
+	const tradingKey = useTradingKey(proposal.meta.trading ? tradingAgent : null);
+	// the hl-tools server's word on who proposed it, or the copy's where it has none
+	const proposedBy = row?.createdBy ?? proposal.meta.createdBy;
+	const trading = tradingCardView({
+		trading: !!proposal.meta.trading && !!tradingAgent,
+		ashdexName:
+			!!tradingAgent &&
+			typeof approval.agentName === "string" &&
+			isAshdexName(approval.agentName),
+		linked: ashdexOrigin(target.network) !== null,
+		phase: APPROVED.has(stage.phase)
+			? "accepted"
+			: ACTIONABLE.has(stage.phase)
+				? "open"
+				: "over",
+		mine: !!me && !!proposedBy && proposedBy.toLowerCase() === me.toLowerCase(),
+		key: tradingKey.key,
+	});
+	// a proposal its proposer cancelled frees the key it was for
+	useSweepTradingKeys(
+		row && (row.status === "withdrawn" || row.status === "declined")
+			? proposal.digest
+			: null,
+	);
+	const tradingCard = (
+		<TradingCard
+			view={trading}
+			action={approval}
+			network={target.network}
+			treasury={proposal.payload.multiSigUser}
+			proposer={row?.createdBy ?? null}
+			onChanged={tradingKey.reload}
+		/>
+	);
+
 	// on a phone, the bar at the bottom brings this wallet's part into view
 	const partRef = useRef<HTMLDivElement>(null);
 
@@ -612,6 +659,7 @@ export function ProposalView({
 			: null;
 	const signersChanged = stage.policyChanged && !CLOSED.has(stage.phase);
 	const stopTitles: Partial<Record<NoticeId, string | null>> = {
+		"trading-key": trading.kind === "lost" ? TRADING_CARD.lostTitle : null,
 		"refused-now": blocked?.title ?? null,
 		shortfall: shortfall.length > 0 ? SHORTFALL_TITLE : null,
 		"older-sends": older.title,
@@ -1194,41 +1242,38 @@ export function ProposalView({
 							</>
 						}
 						main={
-							!ACTIONABLE.has(stage.phase) && APPROVED.has(stage.phase) ? (
-								<AshdexCard
-									action={proposal.payload.action}
-									network={target.network}
-									treasury={proposal.payload.multiSigUser}
-								/>
-							) : (
-								ACTIONABLE.has(stage.phase) && (
-									<div
-										ref={partRef}
-										tabIndex={-1}
-										className="scroll-mt-20 outline-none"
-									>
-										<YourPart
-											// what one wallet did ("Signature added", a refusal) is not
-											// said to the next one that connects
-											key={wallet.address ?? "nobody"}
-											proposal={proposal}
-											stage={stage}
-											wallet={wallet}
-											doc={doc}
-											have={ready?.have ?? 0}
-											need={ready?.need ?? null}
-											signers={state.policy?.authorizedUsers ?? NO_SIGNERS}
-											now={clock}
-											// what is signed, said again where it is signed, and every stop
-											restate={{
-												headline: description.headline,
-												network: target.network,
-											}}
-											stops={stops}
-										/>
-									</div>
-								)
-							)
+							!ACTIONABLE.has(stage.phase) && APPROVED.has(stage.phase)
+								? tradingCard
+								: ACTIONABLE.has(stage.phase) && (
+										<>
+											{tradingCard}
+											<div
+												ref={partRef}
+												tabIndex={-1}
+												className="scroll-mt-20 outline-none"
+											>
+												<YourPart
+													// what one wallet did ("Signature added", a refusal) is not
+													// said to the next one that connects
+													key={wallet.address ?? "nobody"}
+													proposal={proposal}
+													stage={stage}
+													wallet={wallet}
+													doc={doc}
+													have={ready?.have ?? 0}
+													need={ready?.need ?? null}
+													signers={state.policy?.authorizedUsers ?? NO_SIGNERS}
+													now={clock}
+													// what is signed, said again where it is signed, and every stop
+													restate={{
+														headline: description.headline,
+														network: target.network,
+													}}
+													stops={stops}
+												/>
+											</div>
+										</>
+									)
 						}
 						side={
 							<>

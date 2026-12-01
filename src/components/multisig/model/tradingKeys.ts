@@ -22,7 +22,12 @@ import type { StoredProposal } from "./history";
 export interface TradingKey {
 	/** The API wallet's address, lowercase; the store's key. */
 	readonly address: Address;
-	readonly privateKey: Hex;
+	/**
+	 * Null once it was removed from this browser after a handover: what is
+	 * left says when it was handed to Ashdex, so the page can tell that from
+	 * a key that was lost.
+	 */
+	readonly privateKey: Hex | null;
 	readonly network: Network;
 	readonly treasury: Address;
 	/** The signer whose browser made it and who trades with it. */
@@ -36,6 +41,8 @@ export interface TradingKey {
 	readonly handedOverAt: number | null;
 	/** The moment its approval ends, once a proposal names one. */
 	readonly validUntil: number | null;
+	/** When the key itself was removed from this browser (after a handover). */
+	readonly removedAt: number | null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,6 +50,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const HELD_AFTER_HANDOFF_MS = DAY_MS;
 /** How long a key no proposal names stays: a half-filled form's lifetime. */
 export const UNUSED_KEPT_MS = 7 * DAY_MS;
+/** How long the note of a handed-over key stays when its approval names no end (Hyperliquid's longest). */
+export const NOTE_KEPT_MS = 180 * DAY_MS;
 
 /**
  * One name per signer, so a signer's new key replaces their previous one the
@@ -114,7 +123,10 @@ export function reusableKey(
 
 /** Why a key is deleted, or null to keep it. */
 export type Ending =
+	/** Its key goes; a note of the handover stays (see `privateKey`). */
 	| "handed-over-a-day-ago"
+	/** The note of a handover, once its approval has ended. */
+	| "note-ended"
 	| "never-proposed"
 	| "approval-ended"
 	| "nothing-to-approve";
@@ -130,6 +142,11 @@ export function ending(
 	states: ReadonlyMap<Hex, ProposalState>,
 	now: number,
 ): Ending | null {
+	if (k.privateKey === null)
+		return (k.validUntil !== null && now >= k.validUntil) ||
+			(k.removedAt !== null && now - k.removedAt >= NOTE_KEPT_MS)
+			? "note-ended"
+			: null;
 	if (k.handedOverAt !== null && now - k.handedOverAt >= HELD_AFTER_HANDOFF_MS)
 		return "handed-over-a-day-ago";
 	if (k.validUntil !== null && now >= k.validUntil) return "approval-ended";
@@ -157,6 +174,13 @@ export function namedIn(
 		validUntil: validUntil ?? k.validUntil,
 	};
 }
+
+/** What stays of a key removed after its handover: the dates, not the key. */
+export const withoutKey = (k: TradingKey, now: number): TradingKey => ({
+	...k,
+	privateKey: null,
+	removedAt: now,
+});
 
 /** The key after "Trade in Ashdex": only the first click starts the day. */
 export const handedOver = (k: TradingKey, now: number): TradingKey =>

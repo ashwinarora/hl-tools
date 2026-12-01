@@ -65,3 +65,84 @@ export const TRADING = {
 export const tradingReady = (
 	k: TradingFormKey | null,
 ): k is Extract<TradingFormKey, { kind: "ready" }> => k?.kind === "ready";
+
+/** Where a proposal stands, for its trading key. */
+export type TradingPhase = "open" | "accepted" | "over";
+
+/** What the proposal page says about the key an approval is for. */
+export type TradingCardView =
+	| { readonly kind: "none" }
+	/** An approval of an API wallet named for Ashdex that this site did not make: a plain link. */
+	| { readonly kind: "link" }
+	/** Another signer's key: who trades with it. */
+	| { readonly kind: "theirs"; readonly accepted: boolean }
+	/** The proposer's, held here, waiting for signatures. */
+	| { readonly kind: "held" }
+	/** The proposer's, not held here, waiting for signatures: a stop notice. */
+	| { readonly kind: "lost" }
+	/** Approved and held here: hand it to Ashdex. */
+	| {
+			readonly kind: "handoff";
+			readonly key: TradingKey;
+	  }
+	/** Approved, handed over, and removed from this browser since. */
+	| { readonly kind: "handed"; readonly at: number }
+	/** Approved, and this browser holds nothing of it. */
+	| { readonly kind: "gone" };
+
+/**
+ * Which of those a page shows. `mine`: the connected wallet proposed it (the
+ * hl-tools server's word, or the copy's when the server has none); `key`:
+ * what this browser holds of it, null when nothing, undefined while it is
+ * read.
+ */
+export function tradingCardView(input: {
+	readonly trading: boolean;
+	readonly ashdexName: boolean;
+	readonly linked: boolean;
+	readonly phase: TradingPhase;
+	readonly mine: boolean;
+	readonly key: TradingKey | null | undefined;
+}): TradingCardView {
+	const { trading, phase, mine, key } = input;
+	if (!input.linked || phase === "over") return { kind: "none" };
+	if (!trading)
+		return input.ashdexName && phase === "accepted"
+			? { kind: "link" }
+			: { kind: "none" };
+	if (!mine) return { kind: "theirs", accepted: phase === "accepted" };
+	if (key === undefined) return { kind: "none" };
+	const held = key?.privateKey ? key : null;
+	if (phase === "open") return held ? { kind: "held" } : { kind: "lost" };
+	if (held) return { kind: "handoff", key: held };
+	if (key?.handedOverAt != null)
+		return { kind: "handed", at: key.handedOverAt };
+	return { kind: "gone" };
+}
+
+/** Every sentence of the trading card on a proposal page. */
+export const TRADING_CARD = {
+	title: "Trading in Ashdex",
+	theirsOpen: (who: string | null) =>
+		`${who ? isolated(who) : "The signer who proposed it"} will trade for the treasury with this key in Ashdex once it is approved. Only their browser holds the key.`,
+	theirsAccepted: (who: string | null) =>
+		`${who ? isolated(who) : "The signer who proposed it"} can now trade for the treasury with this key in Ashdex.`,
+	held: "This browser holds your trading key. Keep this site's data here until it is approved and handed to Ashdex: clearing it loses the key.",
+	lostTitle: "This browser does not hold the trading key",
+	lost: "If you made it in another browser, open this proposal there. Otherwise nobody could trade with it once approved: cancel it, then enable trading again.",
+	handoff:
+		'Approved. "Trade in Ashdex" opens Ashdex with your trading key. Whoever has that link can trade for the treasury until the key expires or is removed: open it in a browser of your own, and do not pass it on.',
+	handedAt: "First handed to Ashdex",
+	deletesAt:
+		"This browser deletes its copy a day after that; until then you can open Ashdex with it again.",
+	removeNow: "Remove from this browser now",
+	removeConfirm: "Yes, remove it",
+	removeKeep: "Keep it",
+	removeNote:
+		"Ashdex keeps its own copy. To stop the key itself, propose removing the API wallet.",
+	handed:
+		"Handed to Ashdex and removed from this browser since. Ashdex holds the key: to stop it, propose removing the API wallet.",
+	gone: "This browser does not hold this key, so you cannot trade with it from here. If you made it in another browser, open this proposal there; otherwise propose removing the API wallet.",
+	proposeRemoval: "Propose removing it",
+	deleteLocal: "Delete this proposal",
+} as const;

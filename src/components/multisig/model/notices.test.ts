@@ -21,6 +21,7 @@ const ALL_IDS: readonly NoticeId[] = [
 	"rejected",
 	"signers-changed",
 	"sharing-refused",
+	"trading-key",
 ];
 const ALL = Object.fromEntries(ALL_IDS.map((id) => [id, 1]));
 
@@ -29,6 +30,7 @@ describe("the notices above a proposal's action", () => {
 		expect(planNotices(ALL)).toEqual({
 			stops: [
 				"record",
+				"trading-key",
 				"refused-now",
 				"shortfall",
 				"older-sends",
@@ -53,6 +55,7 @@ describe("the notices above a proposal's action", () => {
 		expect([...plan.stops, ...plan.notes].sort()).toEqual([...ALL_IDS].sort());
 		for (const id of [
 			"record",
+			"trading-key",
 			"shortfall",
 			"older-sends",
 			"refused-now",

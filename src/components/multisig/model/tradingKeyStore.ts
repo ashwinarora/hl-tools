@@ -19,6 +19,7 @@ import {
 	storedState,
 	type TradingKey,
 	tradingKeyName,
+	withoutKey,
 } from "./tradingKeys";
 
 let turn: Promise<unknown> = Promise.resolve();
@@ -105,6 +106,7 @@ export function keyForForm(
 			digests: [],
 			handedOverAt: null,
 			validUntil: null,
+			removedAt: null,
 		};
 		await put(made);
 		return made;
@@ -140,6 +142,22 @@ export function noteHandover(
 }
 
 /**
+ * "Remove from this browser now": a key handed over leaves its note (the page
+ * still says it went to Ashdex); one never handed over is deleted outright.
+ */
+export function removeTradingKey(
+	address: string,
+	now = Date.now(),
+): Promise<void> {
+	return withKeysLock(async () => {
+		const k = await loadTradingKey(address);
+		if (!k) return;
+		if (k.handedOverAt !== null) await put(withoutKey(k, now));
+		else await deleteTradingKey(k.address);
+	});
+}
+
+/**
  * Delete every key whose time is over. `cancelled` names proposals the page
  * knows were cancelled for everyone (this browser's copies do not say so).
  * Returns the addresses deleted.
@@ -153,8 +171,15 @@ export function sweepTradingKeys(
 			listTradingKeys(),
 			proposalStates(now, cancelled),
 		]);
-		const gone = keys.filter((k) => ending(k, states, now) !== null);
-		for (const k of gone) await deleteTradingKey(k.address);
-		return gone.map((k) => k.address);
+		const gone: string[] = [];
+		for (const k of keys) {
+			const why = ending(k, states, now);
+			if (why === null) continue;
+			// after a handover the key goes and a note of it stays
+			if (why === "handed-over-a-day-ago") await put(withoutKey(k, now));
+			else await deleteTradingKey(k.address);
+			gone.push(k.address);
+		}
+		return gone;
 	});
 }

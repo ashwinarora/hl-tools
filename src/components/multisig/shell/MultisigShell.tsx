@@ -33,6 +33,7 @@ import { Count, Tag } from "./kit";
 import { Rail, RailHeading, RailLink, SectionMark } from "./Rail";
 import { BelowTitleProvider } from "./ShellPage";
 import { useStickyTop } from "./useStickyTop";
+import { useSweepTradingKeys } from "./useTradingKeys";
 import { WalletBox, WalletSummary } from "./WalletBox";
 
 /**
@@ -46,6 +47,8 @@ export function MultisigShell({ children }: { children: ReactNode }) {
 	// every way into the wizard names the network it is for
 	const network = useNetwork();
 	const rail = useStickyTop<HTMLElement>();
+	// trading keys whose time is over go as the section opens
+	useSweepTradingKeys();
 	return (
 		<div className={MULTISIG_WRAP}>
 			{/* Wider than the hub's pages: the rail stays slim, the screen takes the rest. */}
