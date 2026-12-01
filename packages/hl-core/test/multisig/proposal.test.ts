@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
 	createProposal,
+	decodeProposal,
 	deepEqual,
+	encodeProposal,
 	innerDigest,
 	nonceWindow,
 	type Proposal,
@@ -646,5 +648,57 @@ describe("deepEqual and proposalFlags", () => {
 		expect(RECIPIENT).toBe(usdSend().destination);
 		expect(SPARE).not.toBe(A);
 		expect(POLICY.threshold).toBe(2);
+	});
+});
+
+describe("meta.trading: an API wallet's key made to trade", () => {
+	const approve = {
+		type: "approveAgent",
+		signatureChainId: "0x66eee",
+		hyperliquidChain: "Testnet",
+		agentAddress: B,
+		agentName: "ashdex 7b67a1",
+		nonce: NONCE,
+	};
+	const docOf = (p: Proposal): Record<string, unknown> =>
+		JSON.parse(JSON.stringify(p));
+
+	it("is kept on an approval, written only when set, and read back", () => {
+		const p = base({ action: approve, trading: true }).proposal as Proposal;
+		expect(p.meta.trading).toBe(true);
+		const r = validateProposal(docOf(p), { now: NOW });
+		expect(r.issues).toEqual([]);
+		expect(r.proposal?.meta.trading).toBe(true);
+		const text = encodeProposal(p);
+		expect(text).toContain('"trading":true');
+		expect(decodeProposal(text).proposal?.meta.trading).toBe(true);
+		const plain = base({ action: approve }).proposal as Proposal;
+		expect("trading" in plain.meta).toBe(false);
+		expect(encodeProposal(plain)).not.toContain("trading");
+		expect(validateProposal(docOf(plain), { now: NOW }).issues).toEqual([]);
+	});
+	it("does not stand on any other action, made or read", () => {
+		const made = base({ action: usdSend(), trading: true })
+			.proposal as Proposal;
+		expect("trading" in made.meta).toBe(false);
+		const doc = docOf(made);
+		(doc.meta as Record<string, unknown>).trading = true;
+		const r = validateProposal(doc, { now: NOW });
+		expect(codes(r.issues)).toEqual(["meta.trading"]);
+		expect(r.proposal && "trading" in r.proposal.meta).toBe(false);
+	});
+	it("anything but true is dropped with a warning, false silently", () => {
+		const p = base({ action: approve }).proposal as Proposal;
+		for (const [v, said] of [
+			[false, []],
+			["yes", ["meta.trading"]],
+			[1, ["meta.trading"]],
+		] as const) {
+			const doc = docOf(p);
+			(doc.meta as Record<string, unknown>).trading = v;
+			const r = validateProposal(doc, { now: NOW });
+			expect(codes(r.issues)).toEqual(said);
+			expect(r.proposal && "trading" in r.proposal.meta).toBe(false);
+		}
 	});
 });

@@ -76,6 +76,12 @@ export interface ProposalMeta {
 	 * `judgeMove` (move.ts) has found the two to be what they claim.
 	 */
 	readonly steps: readonly [Hex, Hex] | null;
+	/**
+	 * The approval of an API wallet whose key its proposer's browser made, to
+	 * trade for the account (hl-tools' "Enable trading"). Absent on every other
+	 * proposal. Unsigned: it changes what the page says, never what is signed.
+	 */
+	readonly trading?: true;
 }
 
 /** Appended by the leader after submission so an offline copy can prove what happened. */
@@ -114,6 +120,8 @@ export interface ProposalInput {
 	readonly createdBy?: string | null;
 	readonly supersedes?: Hex | null;
 	readonly policyAtCreation?: Policy | null;
+	/** See `ProposalMeta.trading`; only an `approveAgent` carries it. */
+	readonly trading?: boolean;
 }
 
 /** Why a proposal deserves a second look. Derived from the action, never stored. */

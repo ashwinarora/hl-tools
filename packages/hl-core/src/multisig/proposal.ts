@@ -268,6 +268,9 @@ export function createProposal(
 		policyAtCreation,
 		// set by `tieSteps`, once both proposals of a move exist
 		steps: null,
+		...(input.trading && isAgentApproval(prepared.action)
+			? { trading: true as const }
+			: {}),
 	};
 	return {
 		proposal: {
@@ -360,6 +363,7 @@ const META_KEYS = new Set([
 	"supersedes",
 	"policyAtCreation",
 	"steps",
+	"trading",
 ]);
 const TOP_KEYS = new Set([
 	"v",
@@ -664,6 +668,7 @@ export function validateProposal(
 								issues,
 							),
 				steps: stepsOf(m.steps, issues),
+				...tradingOf(m.trading, kind, d.payload, issues),
 			}
 		: null;
 
@@ -770,6 +775,36 @@ const stepsIgnored = (): Issue =>
  * digests) is dropped with a warning and never fails the document: the tie
  * is a way of showing two proposals, not part of either.
  */
+const isAgentApproval = (action: unknown): boolean =>
+	!!action &&
+	typeof action === "object" &&
+	(action as { type?: unknown }).type === "approveAgent";
+
+/** `meta.trading` stands only on an approval of an API wallet, and only as `true`. */
+function tradingOf(
+	value: unknown,
+	kind: Kind | null,
+	payload: unknown,
+	issues: Issue[],
+): { trading?: true } {
+	if (value === undefined || value === false) return {};
+	const action =
+		payload && typeof payload === "object"
+			? (payload as { action?: unknown }).action
+			: null;
+	if (value === true && kind === "user-signed" && isAgentApproval(action))
+		return { trading: true };
+	issues.push(
+		issue(
+			"meta.trading",
+			"warning",
+			"This proposal says its key was made to trade for the account, but it is not an approval of an API wallet, so that was dropped.",
+			{ path: "meta.trading" },
+		),
+	);
+	return {};
+}
+
 function stepsOf(value: unknown, issues: Issue[]): readonly [Hex, Hex] | null {
 	if (value === null || value === undefined) return null;
 	const list = Array.isArray(value)

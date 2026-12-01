@@ -96,6 +96,10 @@ export function encodeProposal(
 				...(p.meta.steps
 					? [["steps", plain([...p.meta.steps])] as [string, JsonNode]]
 					: []),
+				// the same for an API wallet's key made to trade
+				...(p.meta.trading
+					? [["trading", plain(true)] as [string, JsonNode]]
+					: []),
 			]),
 		],
 		[
