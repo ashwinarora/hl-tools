@@ -5,6 +5,7 @@ import {
 	deepEqual,
 	encodeProposal,
 	innerDigest,
+	mergeProposals,
 	nonceWindow,
 	type Proposal,
 	proposalFlags,
@@ -676,6 +677,17 @@ describe("meta.trading: an API wallet's key made to trade", () => {
 		expect("trading" in plain.meta).toBe(false);
 		expect(encodeProposal(plain)).not.toContain("trading");
 		expect(validateProposal(docOf(plain), { now: NOW }).issues).toEqual([]);
+	});
+	it("survives a merge, which every save runs, and is never taken from the other copy (found in the browser, 2026-12-01)", async () => {
+		const p = base({ action: approve, trading: true }).proposal as Proposal;
+		const { trading: _, ...meta } = p.meta;
+		const plain = { ...p, meta };
+		const withSig = { ...p, signatures: [await signatureBy(p.payload, 1)] };
+		expect((await mergeProposals(withSig, plain)).merged?.meta.trading).toBe(
+			true,
+		);
+		const other = await mergeProposals(plain, withSig);
+		expect(other.merged && "trading" in other.merged.meta).toBe(false);
 	});
 	it("does not stand on any other action, made or read", () => {
 		const made = base({ action: usdSend(), trading: true })

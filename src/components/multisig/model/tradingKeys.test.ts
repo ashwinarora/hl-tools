@@ -7,7 +7,7 @@ import {
 import { IDBFactory } from "fake-indexeddb";
 import { beforeEach, describe, expect, it } from "vitest";
 import { A, B, makeProposal, NONCE, NOW, TREASURY } from "#/test/keys";
-import { saveProposal, toStored } from "./history";
+import { loadProposal, saveProposal, toStored } from "./history";
 import {
 	keyForForm,
 	listTradingKeys,
@@ -240,5 +240,22 @@ describe("the store", () => {
 		const k = await keyForForm(at, NOW);
 		const text = encodeProposal(makeProposal({ title: k.address }));
 		expect(text.toLowerCase()).not.toContain(String(k.privateKey).slice(2));
+	});
+	it("a saved Enable trading proposal keeps saying so (found in the browser, 2026-12-01)", async () => {
+		const p = makeProposal({
+			trading: true,
+			action: {
+				type: "approveAgent",
+				signatureChainId: "0x3e6",
+				hyperliquidChain: "Testnet",
+				agentAddress: B,
+				agentName: "ashdex 7b676e",
+				nonce: NONCE,
+			},
+		});
+		expect(p.meta.trading).toBe(true);
+		const saved = await saveProposal(p, { now: NOW });
+		expect(saved.proposal.meta.trading).toBe(true);
+		expect((await loadProposal(p.digest)).proposal?.meta.trading).toBe(true);
 	});
 });
