@@ -24,7 +24,7 @@ On the treasury's page, click **Propose an action** and choose **Approve API wal
 
 ### Fill in the address, a name and when it expires
 
-Paste the bot's **API wallet address**. **Name** is optional; a name such as `trading-bot` tells several API wallets apart. Hyperliquid takes at most 16 characters. Under **Expires after**, choose 1, 7, 30, 90 or 180 days. Hyperliquid lists the API wallet as expired then, with no proposal, but it may still trade for a while after. To stop it at once, remove it. A wallet without a name gets the expiry Hyperliquid chooses.
+Paste the bot's **API wallet address**. **Name** is optional; a name such as `trading-bot` tells several API wallets apart. Hyperliquid takes at most 16 characters. Under **Expires after**, choose 1, 7, 30, 90 or 180 days, or any whole number up to 180 under **Other**. Hyperliquid lists the API wallet as expired then, with no proposal, but it may still trade for a while after. To stop it at once, remove it. A wallet without a name gets the expiry Hyperliquid chooses.
 
 </Step>
 <Step>
@@ -43,28 +43,32 @@ As with any proposal. Once Hyperliquid accepts it, the API wallet appears on the
 <Steps>
 <Step>
 
-### Make a key in Ashdex
+### Enable trading
 
-In Ashdex, choose to trade for a treasury and enter its address. Ashdex makes a new key in your browser. hl-tools does not make or hold it. From the treasury's Overview, **Make a trading key in Ashdex** opens that page.
-
-</Step>
-<Step>
-
-### Ask your co-signers
-
-Ashdex opens **Approve API wallet** here with the address, a name such as `ashdex 1a2b` and 7 days filled in. Create and sign it, then pass it on, like any proposal.
+On the treasury's page, click **Enable trading**. This browser makes a new trading key for you, named after your wallet (such as `ashdex 7b67a1`), and fills in the approval. Choose when it expires, then create and sign it, and pass it on like any proposal.
 
 </Step>
 <Step>
 
-### Send it, then trade
+### Keep this browser's data until it is approved
 
-Once it is sent and accepted, the proposal's page shows **Trade in Ashdex**, and so does the API wallet's row on the Overview. Ashdex then trades for the treasury until the API wallet expires or is removed.
+The key waits in this browser while your co-signers sign. Clearing this site's data loses it: the proposal page then says so, and you cancel the proposal and enable trading again.
+
+</Step>
+<Step>
+
+### Trade in Ashdex
+
+Once Hyperliquid accepts it, **Trade in Ashdex** opens Ashdex with your key, on the treasury's page and on the proposal's. Ashdex keeps it from then on. This browser deletes its copy a day after the first click, so you can click again if something went wrong.
 
 </Step>
 </Steps>
 
-Sending money out of the treasury still needs a proposal. To keep trading after the expiry, make a new key in Ashdex and approve it. Whether someone else gets the key is up to the one who holds it: Ashdex can pass it on.
+<Callout type="warn" title="Careful">
+The link that opens Ashdex carries the key, after `#`: the part of a link a browser does not send to the website. Whoever has that link can trade for the treasury until the key expires or is removed. Open it only in a browser of your own.
+</Callout>
+
+Sending money out of the treasury still needs a proposal. A new key of yours replaces your previous one when it is approved. To stop a key, remove the API wallet.
 
 ## Remove an API wallet
 

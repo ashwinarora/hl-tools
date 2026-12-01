@@ -3,7 +3,8 @@
  * wallet. "Enable trading" makes that wallet's key in this browser (the one
  * key this site makes and holds: model/tradingKeys.ts), proposes its approval,
  * and once the co-signers approved it hands the key to Ashdex in a link: the
- * key after "#", which no server sees. Every other link to Ashdex carries
+ * key after "#", the part of a link a browser does not send to the website.
+ * Every other link to Ashdex carries
  * only what Hyperliquid lists for anyone: the network, the treasury, the API
  * wallet's address and name.
  *
