@@ -18,6 +18,9 @@ import { Btn, Card, linkButtonSm } from "../shell/kit";
 import { notify } from "../shell/notify";
 import type { ProposalDoc } from "./useProposalDoc";
 
+/** A proposal this browser holds as sent: nothing is left to share. */
+const FINISHED_HERE = (p: Proposal): boolean => !!p.receipt;
+
 /**
  * With the relay in use: once a proposal is shared, co-signers already see
  * it, and this offers a line for the team's own chat. Before that it says the
@@ -45,6 +48,23 @@ export function TellCoSigners({
 	const [failed, setFailed] = useState<Issue | null>(null);
 	const r = doc.relay;
 	const all = also ? [{ proposal, doc }, also] : [{ proposal, doc }];
+	// signed out: the server cannot be asked, so say so and offer to sign in
+	if (relay.mode === "signed-out" && !FINISHED_HERE(proposal))
+		return (
+			<Card title={RELAY_COPY.signedOutHereTitle}>
+				<p className="text-[13px] text-muted-foreground">
+					{RELAY_COPY.signedOutHere}
+				</p>
+				<Btn
+					variant="outline"
+					className="mt-3"
+					data-sign-in
+					onClick={() => relay.signIn()}
+				>
+					{RELAY_COPY.signInButton}
+				</Btn>
+			</Card>
+		);
 	if (!r.active || all.some((x) => x.doc.relay.loading)) return null;
 	const missing = all.filter((x) => !x.doc.relay.known);
 

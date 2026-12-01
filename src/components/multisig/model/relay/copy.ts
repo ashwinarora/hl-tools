@@ -44,6 +44,10 @@ export const RELAY_COPY = {
 	// a proposal made while the hl-tools server is not in use stays where it was made
 	notSignedInLocal:
 		"You are not signed in, so it stays in this browser until you pass it on: your co-signers do not see it in their lists.",
+	/** On a proposal page, signed out: where the proposal is, and the way to share it. */
+	signedOutHereTitle: "Your co-signers may not see this yet",
+	signedOutHere:
+		"You are not signed in, so this page cannot tell whether the hl-tools server holds this proposal. If you made it while signed out, only this browser holds it until you sign in and share it, or pass it on as a link or a file.",
 	unreachableLocal:
 		"The hl-tools server cannot be reached, so it stays in this browser until you pass it on.",
 	connectOneOf:

@@ -14,6 +14,7 @@ import {
 	agentsQueryOptions,
 	modeQueryOptions,
 } from "#/components/tools/multisig/policyQuery";
+import { cn } from "#/lib/utils";
 import { useNetworkStore } from "#/store/networkStore";
 import { refreshStaking } from "../live/useStaking";
 import { refreshVaults } from "../live/useVaults";
@@ -558,11 +559,15 @@ export function YourPart({
 				</p>
 			) : note && !(waits && !stage.canSign) ? (
 				<p
-					className={
-						any
-							? "mt-2.5 text-[13px] text-muted-foreground"
-							: "text-[13px] text-muted-foreground"
-					}
+					data-note={stage.role === "outsider" ? "not-signer" : undefined}
+					className={cn(
+						"text-[13px]",
+						any && "mt-2.5",
+						// a wallet that cannot sign here: said where the eye is, not in grey
+						stage.role === "outsider"
+							? "text-warning"
+							: "text-muted-foreground",
+					)}
 				>
 					{note}
 					{stage.canSign && !stage.canExecute && chain && (

@@ -92,7 +92,7 @@ import {
 	signingChainOf,
 	signingNetwork,
 } from "../model/signingNetwork";
-import { stillCounts } from "../model/stage";
+import { notASigner, stillCounts } from "../model/stage";
 import { isStakingKind, planStaking, STAKING } from "../model/staking";
 import {
 	done as doneToast,
@@ -1640,9 +1640,16 @@ function ProposeForm({
 													className="text-xs"
 												/>
 											) : ready && !iAmSigner ? (
-												<p className="text-xs text-muted-foreground">
+												<p
+													data-not-signer
+													className={
+														wallet.address
+															? "text-[13px] text-warning"
+															: "text-xs text-muted-foreground"
+													}
+												>
 													{wallet.address
-														? `${short(wallet.address)} is not one of this treasury's signers, so it can draft a proposal but not sign it.`
+														? `${notASigner(wallet.address.toLowerCase())} It can still draft a proposal and pass it on.`
 														: "Connect a signer's wallet to sign on the spot, or create the proposal unsigned and pass it on."}
 												</p>
 											) : null}
@@ -1663,6 +1670,19 @@ function ProposeForm({
 																	? RELAY_COPY.unreachableLocal
 																	: ""}
 												</p>
+											)}
+											{/* signed out: the way to share it as it is created, right there */}
+											{hydrated && ready && relay.mode === "signed-out" && (
+												<div>
+													<Btn
+														size="sm"
+														variant="outline"
+														data-sign-in
+														onClick={() => relay.signIn()}
+													>
+														{RELAY_COPY.signInButton}
+													</Btn>
+												</div>
 											)}
 											{twoSteps && (
 												<p className="text-xs text-muted-foreground">
