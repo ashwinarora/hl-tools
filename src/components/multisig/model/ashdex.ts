@@ -1,12 +1,14 @@
 /**
- * Ashdex, the trading site that holds a treasury's API wallet key: this page
- * never makes or holds one. Ashdex makes the key in the trader's browser and
- * links here with its address filled in; once the signers approved it, a
- * link goes back. Both links carry only what Hyperliquid lists for anyone:
- * the network, the treasury, the API wallet's address and name.
+ * Ashdex, the trading site where a signer trades for a treasury with an API
+ * wallet. "Enable trading" makes that wallet's key in this browser (the one
+ * key this site makes and holds: model/tradingKeys.ts), proposes its approval,
+ * and once the co-signers approved it hands the key to Ashdex in a link: the
+ * key after "#", which no server sees. Every other link to Ashdex carries
+ * only what Hyperliquid lists for anyone: the network, the treasury, the API
+ * wallet's address and name.
  *
  * Ashdex has one site per network. Neither address set at build time: no
- * link to it anywhere.
+ * link to it anywhere, and no "Enable trading".
  */
 import type { Network } from "@hl-tools/core";
 
@@ -64,10 +66,8 @@ export function isAshdexName(name: string): boolean {
 /** Every sentence about Ashdex. */
 export const ASHDEX = {
 	trade: "Trade in Ashdex",
-	make: "Make a trading key in Ashdex",
-	makeHint:
-		"Ashdex makes a new key in your browser and brings you back here with its address filled in. The key stays in Ashdex.",
 	approved:
 		"This API wallet is approved. Whoever holds its key in Ashdex can trade for the treasury there until it expires.",
-	expired: "Expired. To trade again, make a new key in Ashdex and approve it.",
+	expired:
+		"Expired. To trade again, enable trading again: your co-signers approve a new key.",
 } as const;

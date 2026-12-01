@@ -687,21 +687,6 @@ export function OverviewTab({
 							<p className="mt-2.5 text-xs text-subtle-foreground">
 								{frozen ? API_WALLET_FORMER : API_WALLET_SENTENCE}
 							</p>
-							{ashdex && canPropose && !frozen && (
-								<p className="mt-1.5 text-xs">
-									<a
-										href={ashdexTreasuryLink(ashdex, {
-											network,
-											treasury: address,
-										})}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="text-brand underline underline-offset-2"
-									>
-										{ASHDEX.make}
-									</a>
-								</p>
-							)}
 						</>
 					)}
 				</Card>

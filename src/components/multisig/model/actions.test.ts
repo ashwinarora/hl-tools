@@ -2070,11 +2070,40 @@ describe("an API wallet's expiry (measured: fixtures/multisig/agent-expiry.json)
 			),
 		).not.toContain("agent.limit");
 	});
-	it("reads days from a link or a draft only when the form offers them", () => {
+	it("reads days from a link or a draft: a whole number from 1 to 180", () => {
 		expect(agentDaysOf("30")).toBe("30");
 		expect(agentDaysOf(7)).toBe("7");
-		expect(agentDaysOf("8")).toBe(null);
+		expect(agentDaysOf("45")).toBe("45");
+		expect(agentDaysOf(" 045 ")).toBe("45");
+		expect(agentDaysOf("180")).toBe("180");
+		for (const bad of ["0", "181", "2.5", "-3", "", "1e2", "seven", 2.5, null])
+			expect(agentDaysOf(bad)).toBe(null);
 		expect(agentDaysOf(undefined)).toBe(null);
+	});
+	it("asks for a whole number of days when the one typed is not", () => {
+		for (const agentDays of ["0", "181", "2.5", ""])
+			expect(codes(approve({ agentName: "bot", agentDays }).issues)).toContain(
+				"agent.days",
+			);
+		expect(
+			codes(approve({ agentName: "bot", agentDays: "45" }).issues),
+		).not.toContain("agent.days");
+		// without a name Hyperliquid chooses: the days are not asked for
+		expect(
+			codes(approve({ agentName: "", agentDays: "" }).issues),
+		).not.toContain("agent.days");
+	});
+	it("a custom number of days is signed into the name and comes back when proposed again", () => {
+		const built = approve({ agentName: "bot", agentDays: "45" }).action as {
+			agentName: string;
+			nonce: number;
+		};
+		expect(built.agentName).toBe(
+			`bot valid_until ${built.nonce + 45 * 86_400_000}`,
+		);
+		expect(formFromAction(built as never, "testnet")).toMatchObject({
+			agentDays: "45",
+		});
 	});
 	it("comes back as its name and days when proposed again", () => {
 		const built = approve({ agentName: "ashdex dbe6", agentDays: "30" }).action;
@@ -2089,5 +2118,48 @@ describe("an API wallet's expiry (measured: fixtures/multisig/agent-expiry.json)
 			const text = typeof line === "function" ? line("7") : line;
 			for (const f of FORBIDDEN_CLAIMS) expect(text).not.toMatch(f);
 		}
+	});
+});
+
+describe("Enable trading: Approve API wallet with this browser's key", () => {
+	const trading = form({
+		kind: "approveAgent",
+		trading: true,
+		agentAddress: RECIPIENT,
+		agentName: "ashdex 7b67a1",
+		agentDays: "30",
+		finaliser: A,
+	});
+	it("says so in the proposal's meta, and only for that form", () => {
+		const made = createProposal(
+			buildProposalInputs(trading, ctx()).inputs?.[0] as never,
+			{ now: NOW },
+		).proposal;
+		expect(made?.meta.trading).toBe(true);
+		const plain = createProposal(
+			buildProposalInputs({ ...trading, trading: false }, ctx())
+				.inputs?.[0] as never,
+			{ now: NOW },
+		).proposal;
+		expect(plain && "trading" in plain.meta).toBe(false);
+		// a form left on trading but moved to another kind says nothing of it
+		const send = buildProposalInputs(
+			{ ...trading, kind: "sendUsdc", destination: RECIPIENT, amount: "1" },
+			ctx(),
+		);
+		expect(send.inputs?.[0]?.trading).toBe(false);
+	});
+	it("is proposed again as Enable trading, with its days", () => {
+		const made = createProposal(
+			buildProposalInputs(trading, ctx()).inputs?.[0] as never,
+			{ now: NOW },
+		).proposal as Proposal;
+		expect(formFromProposal(made, null)).toMatchObject({
+			kind: "approveAgent",
+			trading: true,
+			agentDays: "30",
+		});
+		const { trading: _, ...meta } = made.meta;
+		expect(formFromProposal({ ...made, meta }, null).trading).toBeUndefined();
 	});
 });

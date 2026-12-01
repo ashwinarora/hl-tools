@@ -5,7 +5,8 @@ import {
 	visibleText,
 	withdrawalFrom,
 } from "@hl-tools/core";
-import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
 import {
 	Field,
 	Segmented,
@@ -26,7 +27,7 @@ import {
 	type Receiver,
 } from "../model/actions";
 import { API_WALLET_ACTS, API_WALLET_PROPOSE } from "../model/apiWallet";
-import { ASHDEX, ashdexOrigin, ashdexTreasuryLink } from "../model/ashdex";
+import { ashdexOrigin } from "../model/ashdex";
 import type { MaxAmount } from "../model/max";
 import { modeLabel } from "../model/mode";
 import { MODE_SWITCH, type ModeTarget } from "../model/modeSwitch";
@@ -34,6 +35,7 @@ import { RELAY_COPY } from "../model/relay/copy";
 import type { CostLine } from "../model/send";
 import { shortAddress } from "../model/stage";
 import { fromNow } from "../model/time";
+import { TRADING, type TradingFormKey } from "../model/trading";
 import { usdcShown } from "../model/vault";
 import { useNames, Who } from "../names/Names";
 import { Help } from "../shell/Help";
@@ -154,6 +156,131 @@ function FieldNotes({ texts }: { texts: readonly string[] }) {
 	));
 }
 
+/**
+ * How long an API wallet acts: the usual choices at a click, or any whole
+ * number of days up to 180 typed under "Other".
+ */
+function ExpiryField({
+	value,
+	onChange,
+	error,
+	notes,
+	named,
+}: {
+	value: AgentDays;
+	onChange: (v: AgentDays) => void;
+	error: string | undefined;
+	notes: readonly string[];
+	named: boolean;
+}) {
+	const preset = (AGENT_DAY_CHOICES as readonly string[]).includes(value);
+	const [other, setOther] = useState(!preset);
+	const OTHER = "other";
+	return (
+		<Field
+			label={AGENT_EXPIRY.label}
+			error={error}
+			hint={named ? AGENT_EXPIRY.hint : AGENT_EXPIRY.unnamed}
+		>
+			{named ? (
+				<div className="space-y-2">
+					<Segmented<string>
+						label={AGENT_EXPIRY.label}
+						value={other ? OTHER : value}
+						onChange={(v) => {
+							if (v === OTHER) {
+								setOther(true);
+								return;
+							}
+							setOther(false);
+							onChange(v);
+						}}
+						options={[
+							...AGENT_DAY_CHOICES.map((d) => ({
+								value: d as string,
+								label: AGENT_EXPIRY.day(d),
+							})),
+							{ value: OTHER, label: AGENT_EXPIRY.custom },
+						]}
+					/>
+					{other ? (
+						<div className="flex items-center gap-2 text-sm">
+							<TextInput
+								id="ms-agent-days"
+								mono
+								inputMode="numeric"
+								className="w-24"
+								value={value}
+								onChange={(e) => onChange(e.target.value)}
+								aria-invalid={!!error}
+							/>
+							<label htmlFor="ms-agent-days" className="text-muted-foreground">
+								{AGENT_EXPIRY.customLabel.toLowerCase()}
+							</label>
+						</div>
+					) : null}
+				</div>
+			) : null}
+			<FieldNotes texts={notes} />
+		</Field>
+	);
+}
+
+/** Enable trading: the key this browser made for the signer, or why there is none yet. */
+function TradingKeyField({ state }: { state: TradingFormKey | null }) {
+	if (!state || state.kind === "making" || state.kind === "reading")
+		return (
+			<p className="text-sm text-muted-foreground">
+				{state?.kind === "reading" ? TRADING.reading : TRADING.making}
+			</p>
+		);
+	if (state.kind !== "ready")
+		return (
+			<p
+				className={cn(
+					"text-sm",
+					state.kind === "failed" ? "text-danger" : "text-muted-foreground",
+				)}
+			>
+				{state.kind === "connect"
+					? TRADING.connect
+					: state.kind === "not-signer"
+						? TRADING.notSigner(state.wallet)
+						: state.kind === "itself"
+							? TRADING.itself
+							: TRADING.failed}
+			</p>
+		);
+	return (
+		<>
+			<Field label={TRADING.keyLabel} hint={TRADING.keyHint}>
+				<p
+					data-trading-key
+					className="break-all rounded-md border border-border bg-surface-2 px-2.5 py-2 font-mono text-sm"
+				>
+					{state.key.address}
+				</p>
+			</Field>
+			<Field label={TRADING.nameLabel} hint={TRADING.nameHint}>
+				<p className="font-mono text-sm">{visibleText(state.key.name)}</p>
+			</Field>
+			{state.waiting[0] ? (
+				<p className="text-xs text-warning">
+					{TRADING.waiting}{" "}
+					<Link
+						to="/multisig/proposal"
+						search={{ digest: state.waiting[0] }}
+						className="font-medium underline underline-offset-2"
+					>
+						{TRADING.waitingLink}
+					</Link>
+				</p>
+			) : null}
+			<p className="text-xs text-muted-foreground">{TRADING.keep}</p>
+		</>
+	);
+}
+
 /** The inputs of the chosen action. Errors come from the model, keyed by field. */
 export function ActionFields({
 	form,
@@ -177,6 +304,7 @@ export function ActionFields({
 	now,
 	max,
 	treasury,
+	trading = null,
 }: {
 	form: ActionForm;
 	set: <K extends keyof ActionForm>(key: K, value: ActionForm[K]) => void;
@@ -209,12 +337,23 @@ export function ActionFields({
 	modeFailed: boolean;
 	/** The page's clock, for what has expired. */
 	now: number;
-	/** The treasury the form is for: Ashdex makes an API wallet key for it. */
+	/** The treasury the form is for. */
 	treasury?: string | null;
+	/** Enable trading: where the form stands with this browser's key. */
+	trading?: TradingFormKey | null;
 	/** The amount's Max (`model/max.ts`); null for a kind with no amount. */
 	max: MaxAmount | null;
 }) {
 	const unified = mode?.kind === "unified";
+	const expiry = (
+		<ExpiryField
+			value={form.agentDays}
+			onChange={(v) => set("agentDays", v)}
+			error={error("agentDays")}
+			notes={notes("agentDays")}
+			named={!!form.agentName.trim()}
+		/>
+	);
 	const maxUi = useMax(max, form.amount, (a) => set("amount", a));
 	const destination = (hint: ReactNode) => (
 		<Field
@@ -402,6 +541,16 @@ export function ActionFields({
 				</>
 			);
 		case "approveAgent":
+			if (form.trading)
+				return (
+					<>
+						<Callout tone="warning" title={TRADING.whatTitle}>
+							{TRADING.what}
+						</Callout>
+						<TradingKeyField state={trading} />
+						{trading?.kind === "ready" ? expiry : null}
+					</>
+				);
 			return (
 				<>
 					<Callout tone="warning" title="One key will act for the treasury">
@@ -411,7 +560,7 @@ export function ActionFields({
 						label="API wallet address"
 						htmlFor="ms-agent"
 						error={error("agentAddress")}
-						hint="The address of a key generated elsewhere. This page never creates or holds keys."
+						hint={TRADING.addressHint}
 					>
 						<TextInput
 							id="ms-agent"
@@ -426,18 +575,17 @@ export function ActionFields({
 						<FieldNotes texts={notes("agentAddress")} />
 						{!form.agentAddress.trim() && treasury && ashdexOrigin(network) ? (
 							<p className="text-xs text-muted-foreground">
-								<a
-									href={ashdexTreasuryLink(ashdexOrigin(network) as string, {
-										network,
-										treasury,
-									})}
-									target="_blank"
-									rel="noopener noreferrer"
-									className="text-brand underline underline-offset-2"
+								<button
+									type="button"
+									onClick={() => {
+										set("agentName", "");
+										set("trading", true);
+									}}
+									className="font-medium text-brand underline underline-offset-2"
 								>
-									{ASHDEX.make}
-								</a>{" "}
-								{ASHDEX.makeHint}
+									{TRADING.instead}
+								</button>{" "}
+								{TRADING.insteadHint}
 							</p>
 						) : null}
 					</Field>
@@ -456,26 +604,7 @@ export function ActionFields({
 						/>
 						<FieldNotes texts={notes("agentName")} />
 					</Field>
-					<Field
-						label={AGENT_EXPIRY.label}
-						error={error("agentDays")}
-						hint={
-							form.agentName.trim() ? AGENT_EXPIRY.hint : AGENT_EXPIRY.unnamed
-						}
-					>
-						{form.agentName.trim() ? (
-							<Segmented<AgentDays>
-								label={AGENT_EXPIRY.label}
-								value={form.agentDays}
-								onChange={(v) => set("agentDays", v)}
-								options={AGENT_DAY_CHOICES.map((d) => ({
-									value: d,
-									label: AGENT_EXPIRY.day(d),
-								}))}
-							/>
-						) : null}
-						<FieldNotes texts={notes("agentDays")} />
-					</Field>
+					{expiry}
 				</>
 			);
 		case "accountMode": {

@@ -10,7 +10,7 @@ import type { Network } from "@hl-tools/core";
 import {
 	ACTION_KINDS,
 	type ActionForm,
-	AGENT_DAY_CHOICES,
+	agentDaysOf,
 	DEFAULT_FORM,
 } from "./actions";
 import { fromNow } from "./time";
@@ -59,7 +59,7 @@ const PICK: {
 	toPerp: ["perp", "spot"],
 	toMode: ["", "unified", "manual"],
 	chain: ["hyperevm", "arbitrum"],
-	agentDays: AGENT_DAY_CHOICES,
+	trading: [false, true],
 };
 
 /**
@@ -76,6 +76,9 @@ export function restoredForm(v: unknown): ActionForm | null {
 		const choices = PICK[key] as readonly unknown[] | undefined;
 		if (choices) {
 			if (choices.includes(value)) out[key] = value;
+		} else if (key === "agentDays") {
+			const days = agentDaysOf(value);
+			if (days) out[key] = days;
 		} else if (key === "removeAgent") {
 			if (value === null || typeof value === "string")
 				out[key] = typeof value === "string" ? value.slice(0, TEXT_MAX) : null;
@@ -161,7 +164,7 @@ export interface ProposeLink {
 	readonly agent?: string;
 	/** A vault form: the vault's address. */
 	readonly vault?: string;
-	/** Approve API wallet: the address of the key to approve (made in Ashdex). */
+	/** Approve API wallet: the address of a key to approve made elsewhere (Ashdex made them before). */
 	readonly agentAddress?: string;
 }
 
@@ -180,8 +183,14 @@ export function proposeDraftFor(
 	if (link.supersedes) return null;
 	const { form } = stored;
 	if (link.kind !== undefined) {
-		// the Signers card's "Convert back" is Change signers with that choice made
-		const asked = link.kind === "convertBack" ? "changeSigners" : link.kind;
+		// the Signers card's "Convert back" is Change signers with that choice made,
+		// and "Enable trading" is Approve API wallet with this browser's key
+		const asked =
+			link.kind === "convertBack"
+				? "changeSigners"
+				: link.kind === "trade"
+					? "approveAgent"
+					: link.kind;
 		const same =
 			asked === form.kind ||
 			// the three staking forms are one entry in a link too
@@ -189,6 +198,8 @@ export function proposeDraftFor(
 				(form.kind === "returnToSpot" || form.kind === "moveStake"));
 		if (!same) return null;
 		if (link.kind === "convertBack" && form.signers !== "null") return null;
+		if (asked === "approveAgent" && form.trading !== (link.kind === "trade"))
+			return null;
 	}
 	if (link.agent !== undefined && form.removeAgent !== link.agent) return null;
 	if (

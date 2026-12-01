@@ -59,6 +59,7 @@ import {
 	formFromProposal,
 	sourcePocket,
 } from "../model/actions";
+import { ashdexOrigin } from "../model/ashdex";
 import { isNonZero } from "../model/chain/columns";
 import { type InnerChain, innerChain } from "../model/chains";
 import { CHANGE } from "../model/change";
@@ -69,7 +70,7 @@ import {
 	proposeDraftFor,
 } from "../model/drafts";
 import { likeWaiting } from "../model/duplicates";
-import { loadProposal, saveProposal } from "../model/history";
+import { listProposals, loadProposal, saveProposal } from "../model/history";
 import { maxFor } from "../model/max";
 import {
 	DATED_AHEAD,
@@ -99,6 +100,9 @@ import {
 	TOAST_LINES,
 	TOAST_TITLES,
 } from "../model/toasts";
+import { TRADING, type TradingFormKey } from "../model/trading";
+import { keyForForm, noteProposal } from "../model/tradingKeyStore";
+import { storedState, validUntilOf } from "../model/tradingKeys";
 import { linkTransport } from "../model/transport";
 import {
 	isVaultKind,
@@ -246,6 +250,9 @@ function formForLink(
 	// the Signers card's "Convert back" opens the same form on that choice
 	if (kind === "convertBack")
 		return { ...DEFAULT_FORM, kind: "changeSigners", signers: "null" };
+	// "Enable trading" is Approve API wallet with this browser's key, where Ashdex is linked
+	if (kind === "trade")
+		return { ...DEFAULT_FORM, kind: "approveAgent", trading: true };
 	const named = ACTION_KINDS.find((k) => k.kind === kind)?.kind;
 	// a vault form only where this copy of the app can sign what it makes
 	const asked =
@@ -771,6 +778,7 @@ function ProposeForm({
 	// a unified treasury has one balance: nothing to move between perps and spot
 	// a vault action is signed as a code: without the signing network this copy cannot sign one
 	const canSignCodes = signingNetwork() !== null;
+	const ashdex = ashdexOrigin(network) !== null;
 	const kinds = ACTION_KINDS.filter(
 		(k) =>
 			!(unified && k.kind === "usdClassTransfer") &&
@@ -793,8 +801,15 @@ function ProposeForm({
 							{ value: k.kind as string, label: k.label },
 							{ value: "convertBack", label: CHANGE.backChoice },
 						]
-					: [{ value: k.kind as string, label: k.label }],
+					: k.kind === "approveAgent" && ashdex
+						? // so is trading with a key of one's own: its own choice, before the plain one
+							[
+								{ value: "trade", label: TRADING.choice },
+								{ value: k.kind as string, label: k.label },
+							]
+						: [{ value: k.kind as string, label: k.label }],
 	);
+	const tradingOn = form.kind === "approveAgent" && form.trading && ashdex;
 	const converting =
 		form.kind === "changeSigners" && form.signers.trim() === "null";
 	const window = describeWindow(previewNonce, previewNow);
@@ -823,6 +838,69 @@ function ProposeForm({
 	const ready = state.isMultiSig === true;
 	// the wallet is the treasury account itself: it can draft, never sign
 	const itself = ready && isItself(me, address);
+
+	// Enable trading: this browser's key for this signer, made once and found again
+	const [tradingKey, setTradingKey] = useState<TradingFormKey | null>(null);
+	const wantsKey = form.kind === "approveAgent" && form.trading && ashdex;
+	const keyFor =
+		wantsKey && iAmSigner && address && me
+			? `${network}:${address}:${me}`
+			: null;
+	useEffect(() => {
+		if (!wantsKey) return setTradingKey(null);
+		if (!me) return setTradingKey({ kind: "connect" });
+		if (!ready || !state.policy) return setTradingKey({ kind: "reading" });
+		if (itself) return setTradingKey({ kind: "itself" });
+		if (!iAmSigner) return setTradingKey({ kind: "not-signer", wallet: me });
+	}, [wantsKey, me, ready, state.policy, itself, iAmSigner]);
+	useEffect(() => {
+		if (!keyFor || !address || !me) return;
+		let gone = false;
+		setTradingKey({ kind: "making" });
+		void keyForForm({ network, treasury: address, signer: me })
+			.then(async (key) => {
+				const now = Date.now();
+				const held = await listProposals().catch(() => []);
+				const open = new Set(
+					held
+						.filter((p) => storedState(p, now) === "open")
+						.map((p) => p.digest),
+				);
+				if (gone) return;
+				setTradingKey({
+					kind: "ready",
+					key,
+					waiting: key.digests.filter((d) => open.has(d)),
+				});
+			})
+			.catch(() => {
+				if (!gone) setTradingKey({ kind: "failed" });
+			});
+		return () => {
+			gone = true;
+		};
+	}, [keyFor, network, address, me]);
+	// the form carries the key's public half, whatever a draft put back: never typed, never the key
+	const shownKey = tradingKey?.kind === "ready" ? tradingKey.key : null;
+	useEffect(() => {
+		if (!shownKey || !form.trading) return;
+		if (
+			form.agentAddress === shownKey.address &&
+			form.agentName === shownKey.name
+		)
+			return;
+		setForm((f) => ({
+			...f,
+			agentAddress: shownKey.address,
+			agentName: shownKey.name,
+		}));
+	}, [shownKey, form.trading, form.agentAddress, form.agentName]);
+	// a trading form proposes only the key this browser holds, and only once it is shown
+	const tradingUnready =
+		form.kind === "approveAgent" &&
+		form.trading &&
+		(tradingKey?.kind !== "ready" ||
+			form.agentAddress !== tradingKey.key.address);
 
 	// One proposal per press: a second click before the first has finished
 	// (a double click, a stuck button) would otherwise make a second proposal.
@@ -912,6 +990,19 @@ function ProposeForm({
 			const saved: Proposal[] = [];
 			for (const proposal of proposals)
 				saved.push((await saveProposal(proposal)).proposal);
+			// the trading key now waits for this proposal (it is deleted once nothing can approve it)
+			const tradingFirst = saved[0];
+			if (tradingFirst?.meta.trading) {
+				const action = tradingFirst.payload.action as {
+					agentAddress?: unknown;
+					agentName?: unknown;
+				};
+				await noteProposal(
+					String(action.agentAddress),
+					tradingFirst.digest,
+					validUntilOf(String(action.agentName)),
+				);
+			}
 			// it is a proposal now: nothing half-filled is left to keep
 			kept.clear();
 			await client.invalidateQueries({ queryKey: ["multisig-proposals"] });
@@ -1035,8 +1126,10 @@ function ProposeForm({
 													: converting
 														? // its own line, not Change signers' (audit F-079)
 															CHANGE.backDescription
-														: ACTION_KINDS.find((k) => k.kind === form.kind)
-																?.description
+														: tradingOn
+															? TRADING.description
+															: ACTION_KINDS.find((k) => k.kind === form.kind)
+																	?.description
 										}
 									>
 										<div className="space-y-4">
@@ -1064,7 +1157,9 @@ function ProposeForm({
 															? "vault"
 															: converting
 																? "convertBack"
-																: form.kind
+																: tradingOn
+																	? "trade"
+																	: form.kind
 												}
 												onChange={(v) => {
 													set(
@@ -1075,11 +1170,22 @@ function ProposeForm({
 																? "vaultDeposit"
 																: v === "convertBack"
 																	? "changeSigners"
-																	: (v as ActionKind),
+																	: v === "trade"
+																		? "approveAgent"
+																		: (v as ActionKind),
 													);
 													// the signers field says which of the two it is
 													if (v === "convertBack") set("signers", "null");
 													else if (converting) set("signers", "");
+													// and so does `trading`: the key's address and name are not typed
+													if (v === "trade") {
+														set("trading", true);
+														set("agentName", "");
+													} else if (form.trading) {
+														set("trading", false);
+														set("agentAddress", "");
+														set("agentName", "");
+													}
 												}}
 												options={choices}
 											/>
@@ -1154,6 +1260,7 @@ function ProposeForm({
 													agents={state.agents}
 													agentsFailed={!!state.agentsError}
 													treasury={address}
+													trading={tradingOn ? tradingKey : null}
 													modeFailed={state.modeFailed}
 													now={now}
 													max={amountMax}
@@ -1481,7 +1588,8 @@ function ProposeForm({
 														!draft.input ||
 														wallet.busy ||
 														orderUnknown ||
-														busyCreating
+														busyCreating ||
+														tradingUnready
 													}
 													onClick={() =>
 														void wallet.run("Waiting for the wallet…", () =>
@@ -1500,7 +1608,8 @@ function ProposeForm({
 														!draft.input ||
 														wallet.busy ||
 														orderUnknown ||
-														busyCreating
+														busyCreating ||
+														tradingUnready
 													}
 													onClick={() => void create(false)}
 												>
