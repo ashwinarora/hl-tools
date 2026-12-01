@@ -5,7 +5,11 @@
  */
 import { isolated } from "@hl-tools/core";
 import { API_WALLET_CAN, API_WALLET_CANNOT } from "./apiWallet";
-import type { TradingKey } from "./tradingKeys";
+import {
+	type ProposalState,
+	type TradingKey,
+	tradingKeyName,
+} from "./tradingKeys";
 
 /** Where the form stands with its key. */
 export type TradingFormKey =
@@ -145,4 +149,74 @@ export const TRADING_CARD = {
 	gone: "This browser does not hold this key, so you cannot trade with it from here. If you made it in another browser, open this proposal there; otherwise propose removing the API wallet.",
 	proposeRemoval: "Propose removing it",
 	deleteLocal: "Delete this proposal",
+} as const;
+
+/** The Trade button beside "Propose an action" on a treasury's page. */
+export type TradeButton =
+	| { readonly kind: "hidden" }
+	/** No key of this signer's yet: the Enable trading form. */
+	| { readonly kind: "enable" }
+	/** This browser's key waits for signatures: its proposal. */
+	| { readonly kind: "waiting"; readonly digest: string }
+	/** Approved, and this browser holds the key: hand it to Ashdex. */
+	| { readonly kind: "handoff"; readonly key: TradingKey }
+	/** Hyperliquid lists this signer's trading wallet, whose key is in Ashdex: a plain link. */
+	| { readonly kind: "open"; readonly agent: string };
+
+/**
+ * Which one, for the connected wallet. Only a signer of a treasury that is
+ * still a multi-sig, in a build that links Ashdex, sees it. A key counts as
+ * approved once a proposal of it was accepted or Hyperliquid lists it.
+ */
+export function tradeButton(input: {
+	readonly linked: boolean;
+	readonly wallet: string | null;
+	readonly signer: boolean;
+	readonly itself: boolean;
+	readonly frozen: boolean;
+	/** This browser's keys for this network, treasury and wallet. */
+	readonly keys: readonly TradingKey[];
+	readonly states: ReadonlyMap<string, ProposalState>;
+	/** Hyperliquid's list of the treasury's API wallets; null while unread. */
+	readonly agents:
+		| readonly { name: string; address: string; validUntil: number }[]
+		| null;
+	readonly now: number;
+}): TradeButton {
+	const { wallet, keys, states, agents, now } = input;
+	if (!input.linked || !wallet || !input.signer || input.itself || input.frozen)
+		return { kind: "hidden" };
+	const listed = (address: string) =>
+		agents?.some(
+			(a) =>
+				a.address.toLowerCase() === address.toLowerCase() && a.validUntil > now,
+		) ?? false;
+	const held = keys
+		.filter((k) => k.privateKey !== null)
+		.sort((a, b) => b.createdAt - a.createdAt);
+	const approved = held.find(
+		(k) =>
+			listed(k.address) || k.digests.some((d) => states.get(d) === "accepted"),
+	);
+	if (approved) return { kind: "handoff", key: approved };
+	for (const k of held) {
+		const open = k.digests.find((d) => states.get(d) === "open");
+		if (open) return { kind: "waiting", digest: open };
+	}
+	const mine = agents?.find(
+		(a) => a.name === tradingKeyName(wallet) && a.validUntil > now,
+	);
+	if (mine) return { kind: "open", agent: mine.address };
+	return { kind: "enable" };
+}
+
+/** Every sentence of the Trade button. */
+export const TRADE_BUTTON = {
+	enable: "Enable trading",
+	waiting: "Trading: waiting for signatures",
+	trade: "Trade in Ashdex",
+	enableTitle:
+		"Trade for this treasury yourself in Ashdex, with a key your co-signers approve.",
+	handoffTitle:
+		"Opens Ashdex with your trading key. Whoever has that link can trade for the treasury.",
 } as const;

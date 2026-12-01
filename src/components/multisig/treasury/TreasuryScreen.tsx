@@ -64,6 +64,7 @@ import { OverviewTab } from "./OverviewTab";
 import { PendingTab } from "./PendingTab";
 import { SigningLogTab } from "./SigningLogTab";
 import { StakingTab } from "./StakingTab";
+import { TradeButton } from "./TradeButton";
 import { HiddenTag, TreasuryMenu } from "./TreasuryMenu";
 import { useKnownProposals } from "./useKnownProposals";
 import { VaultsTab } from "./VaultsTab";
@@ -495,6 +496,21 @@ export function TreasuryScreen({
 				}
 				actions={
 					<>
+						<TradeButton
+							network={network}
+							treasury={address}
+							wallet={connected?.toLowerCase() ?? null}
+							signer={
+								!!connected &&
+								!!live.policy?.authorizedUsers.includes(
+									connected.toLowerCase() as Address,
+								)
+							}
+							itself={itself}
+							frozen={noSignerSet}
+							agents={live.agents}
+							now={clock}
+						/>
 						{!(noSignerSet || itself) && (
 							<Link
 								to="/multisig/propose"

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ashdexHandoffLink } from "./ashdex";
 import { FORBIDDEN_CLAIMS } from "./relay/copy";
-import { TRADING, TRADING_CARD, tradingCardView } from "./trading";
+import {
+	TRADE_BUTTON,
+	TRADING,
+	TRADING_CARD,
+	tradeButton,
+	tradingCardView,
+} from "./trading";
 import type { TradingKey } from "./tradingKeys";
 
 const KEY: TradingKey = {
@@ -85,10 +91,86 @@ describe("every sentence of Enable trading", () => {
 		const all = [
 			...Object.values(TRADING),
 			...Object.values(TRADING_CARD),
+			...Object.values(TRADE_BUTTON),
 			TRADING_CARD.theirsOpen(null),
 			TRADING_CARD.theirsAccepted(null),
 		].map((v) => (typeof v === "function" ? v("0xabc") : v));
 		for (const text of all)
 			for (const claim of FORBIDDEN_CLAIMS) expect(text).not.toMatch(claim);
+	});
+});
+
+describe("the Trade button on a treasury's page", () => {
+	const WALLET = KEY.signer;
+	const base = {
+		linked: true,
+		wallet: WALLET as string,
+		signer: true,
+		itself: false,
+		frozen: false,
+		keys: [] as TradingKey[],
+		states: new Map<string, "open" | "accepted" | "over">(),
+		agents: [] as { name: string; address: string; validUntil: number }[],
+		now: 1000,
+	};
+	const D = `0x${"d1".repeat(32)}` as const;
+	it("is for a signer of a live multi-sig, in a build that links Ashdex", () => {
+		for (const over of [
+			{ linked: false },
+			{ wallet: null },
+			{ signer: false },
+			{ itself: true },
+			{ frozen: true },
+		])
+			expect(tradeButton({ ...base, ...over }).kind).toBe("hidden");
+		expect(tradeButton(base).kind).toBe("enable");
+	});
+	it("leads to the waiting proposal, then hands the key over once approved", () => {
+		const k = { ...KEY, digests: [D] };
+		expect(
+			tradeButton({ ...base, keys: [k], states: new Map([[D, "open"]]) }),
+		).toEqual({ kind: "waiting", digest: D });
+		expect(
+			tradeButton({ ...base, keys: [k], states: new Map([[D, "accepted"]]) })
+				.kind,
+		).toBe("handoff");
+		// Hyperliquid's list says so before this browser's copy does
+		expect(
+			tradeButton({
+				...base,
+				keys: [k],
+				states: new Map([[D, "open"]]),
+				agents: [{ name: KEY.name, address: KEY.address, validUntil: 5000 }],
+			}).kind,
+		).toBe("handoff");
+	});
+	it("a key already handed over and removed here: a plain link while Hyperliquid lists it", () => {
+		const note = { ...KEY, privateKey: null, handedOverAt: 1 };
+		const agents = [
+			{ name: "ashdex cccccc", address: KEY.address, validUntil: 5000 },
+		];
+		expect(tradeButton({ ...base, keys: [note], agents })).toEqual({
+			kind: "open",
+			agent: KEY.address,
+		});
+		// past its end: enable again
+		expect(tradeButton({ ...base, keys: [note], agents, now: 6000 }).kind).toBe(
+			"enable",
+		);
+		// another signer's wallet is not this one's
+		expect(
+			tradeButton({
+				...base,
+				agents: [
+					{ name: "ashdex 123456", address: KEY.address, validUntil: 5000 },
+				],
+			}).kind,
+		).toBe("enable");
+	});
+	it("a key whose proposals are over does not hold the button", () => {
+		const k = { ...KEY, digests: [D] };
+		expect(
+			tradeButton({ ...base, keys: [k], states: new Map([[D, "over"]]) }).kind,
+		).toBe("enable");
 	});
 });
