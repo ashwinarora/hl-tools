@@ -44,7 +44,8 @@ export function TradingCard({
 }) {
 	const [confirming, setConfirming] = useState(false);
 	const origin = ashdexOrigin(network);
-	if (view.kind === "none" || !origin) return null;
+	// a key this browser does not hold is said at the top, as a notice that is never folded
+	if (view.kind === "none" || view.kind === "lost" || !origin) return null;
 	const agent =
 		typeof action.agentAddress === "string" ? action.agentAddress : "";
 	const name =
@@ -90,13 +91,6 @@ export function TradingCard({
 				);
 			case "held":
 				return <p>{TRADING_CARD.held}</p>;
-			case "lost":
-				return (
-					<>
-						<p className="font-medium text-warning">{TRADING_CARD.lostTitle}</p>
-						<p className="mt-1">{TRADING_CARD.lost}</p>
-					</>
-				);
 			case "handoff": {
 				const { key } = view;
 				const handOver = () => {
@@ -123,8 +117,9 @@ export function TradingCard({
 						{key.handedOverAt !== null && (
 							<p className="mt-2 text-xs">
 								{TRADING_CARD.handedAt} <When at={key.handedOverAt} />.{" "}
-								{TRADING_CARD.deletesAt} (
-								<When at={key.handedOverAt + HELD_AFTER_HANDOFF_MS} />)
+								{TRADING_CARD.deletesAt}{" "}
+								<When at={key.handedOverAt + HELD_AFTER_HANDOFF_MS} />;{" "}
+								{TRADING_CARD.openAgain}
 							</p>
 						)}
 						<div className="mt-3 text-xs">

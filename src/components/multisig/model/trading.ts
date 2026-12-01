@@ -137,8 +137,8 @@ export const TRADING_CARD = {
 	handoff:
 		'Approved. "Trade in Ashdex" opens Ashdex with your trading key. Whoever has that link can trade for the treasury until the key expires or is removed: open it in a browser of your own, and do not pass it on.',
 	handedAt: "First handed to Ashdex",
-	deletesAt:
-		"This browser deletes its copy a day after that; until then you can open Ashdex with it again.",
+	deletesAt: "This browser deletes its copy on",
+	openAgain: "until then you can open Ashdex with it again.",
 	removeNow: "Remove from this browser now",
 	removeConfirm: "Yes, remove it",
 	removeKeep: "Keep it",

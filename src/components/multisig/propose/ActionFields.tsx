@@ -548,6 +548,12 @@ export function ActionFields({
 							{TRADING.what}
 						</Callout>
 						<TradingKeyField state={trading} />
+						{/* what the model says of the key and its name: a key of yours it replaces, a fourth name */}
+						{trading?.kind === "ready" ? (
+							<FieldNotes
+								texts={[...notes("agentAddress"), ...notes("agentName")]}
+							/>
+						) : null}
 						{trading?.kind === "ready" ? expiry : null}
 					</>
 				);

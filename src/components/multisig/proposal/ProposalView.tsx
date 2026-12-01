@@ -1151,6 +1151,12 @@ export function ProposalView({
 												proposal={proposal}
 											/>
 										),
+										// the proposer's browser does not hold the key it approves: said before anything is signed
+										"trading-key": trading.kind === "lost" && (
+											<Callout tone="warning" title={TRADING_CARD.lostTitle}>
+												{TRADING_CARD.lost}
+											</Callout>
+										),
 										"copy-refusal": stage.failedAttempt &&
 											stage.phase === "carried-out" && (
 												// the copy's answer against Hyperliquid's record: the record is above
