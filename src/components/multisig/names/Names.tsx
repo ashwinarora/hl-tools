@@ -22,6 +22,7 @@ import { shortAddress } from "../model/stage";
 import { localDateTime } from "../model/time";
 import { useTreasuries } from "../relay/queries";
 import { useRelay } from "../relay/useRelay";
+import { AddressTip } from "./AddressTip";
 import { NicknameDialog } from "./NicknameDialog";
 import { useNicknames } from "./useNicknames";
 
@@ -123,15 +124,24 @@ export function nicknameOrigin(
  *
  * `full` is for the places where a wallet prompt follows: the whole address
  * and who gave the nickname are spelled out instead of left to a hover.
+ * `fit` shows the whole address where its container has room for it and the
+ * short one where it has not (the container is the nearest `@container`);
+ * `tip` always the short one. Either way a short address shows the whole one,
+ * with a copy button, in its tooltip (`AddressTip`).
  */
 export function Who({
 	address,
 	full = false,
+	fit = false,
+	tip = false,
 	editable = false,
 	className,
 }: {
 	address: string;
 	full?: boolean;
+	fit?: boolean;
+	/** The short form, with the whole address and a copy button in its tooltip. */
+	tip?: boolean;
 	/** Offer the small button that gives or changes the nickname. */
 	editable?: boolean;
 	className?: string;
@@ -157,12 +167,33 @@ export function Who({
 			)}
 			<span
 				className={cn(
-					"font-mono [overflow-wrap:anywhere]",
+					"font-mono",
+					// one line when fitted: whole or short, never broken in two
+					(fit || tip) && !full
+						? "whitespace-nowrap"
+						: "[overflow-wrap:anywhere]",
 					nick ? "text-[0.92em] text-muted-foreground" : undefined,
 				)}
-				title={full ? undefined : address}
+				// a fitted or tipped address says itself in its own tooltip, below
+				title={full || fit || tip ? undefined : address}
 			>
-				{shown}
+				{fit && !full ? (
+					<>
+						{/* 42 characters of 13 px mono need about 21rem */}
+						<span className="hidden @min-[21rem]:inline">{address}</span>
+						<span className="@min-[21rem]:hidden">
+							<AddressTip address={address} className="cursor-default">
+								{shown}
+							</AddressTip>
+						</span>
+					</>
+				) : tip && !full ? (
+					<AddressTip address={address} className="cursor-default">
+						{shown}
+					</AddressTip>
+				) : (
+					shown
+				)}
 			</span>
 			{can && names && (
 				<button

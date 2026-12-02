@@ -9,6 +9,7 @@ import { visibleText } from "@hl-tools/core";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, X } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
+import { CopyButton } from "#/components/hub/CopyButton";
 import {
 	treasuryKey,
 	useMultisigPrefs,
@@ -538,11 +539,18 @@ export function OverviewTab({
 								}
 							>
 								{/* your own row offers the words "Name yourself" instead of the small icon */}
-								<Who
-									address={a}
-									editable={!(a === me && nameYourself)}
-									className="text-[13px]"
-								/>
+								{/* the whole address where the card has room, and always a copy button */}
+								<span className="flex min-w-0 items-center gap-1">
+									<span className="@container min-w-0 flex-1">
+										<Who
+											address={a}
+											fit
+											editable={!(a === me && nameYourself)}
+											className="text-[13px]"
+										/>
+									</span>
+									<CopyButton value={a} size="xs" />
+								</span>
 								{lastSignedText(signed?.get(a), now) && (
 									<span
 										className="block text-xs text-subtle-foreground"

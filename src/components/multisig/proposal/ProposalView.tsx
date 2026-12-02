@@ -731,7 +731,7 @@ export function ProposalView({
 						{proposer && (
 							<span>
 								proposed by{" "}
-								{proposer === me ? "you" : <Who address={proposer} />}
+								{proposer === me ? "you" : <Who address={proposer} tip />}
 							</span>
 						)}
 						{role && (
