@@ -43,6 +43,13 @@ import { CODE_COPY, isVaultAction, signingChainOf } from "./signingNetwork";
 export { shortAddress };
 
 /**
+ * Said where a wallet that is not a signer cannot sign: the whole address,
+ * since the reader has to see which of their wallets this is.
+ */
+export const notASigner = (wallet: string): string =>
+	`The connected wallet ${wallet} is not one of this treasury's signers. Switch to a signer's wallet to sign.`;
+
+/**
  * `unknown`: a wallet is connected, but the signer set has not been read yet.
  * `treasury`: the wallet is the treasury account itself, whose own key cannot
  * act for it.
@@ -610,7 +617,7 @@ export function deriveStage(input: StageInput): Stage {
 							: role === "treasury"
 								? partsText(switchSentence(policy?.authorizedUsers ?? []))
 								: !isSigner
-									? `${shortAddress(wallet ?? "")} is not one of this treasury's signers.`
+									? notASigner(wallet ?? "")
 									: hasSigned
 										? "You signed this."
 										: // the finaliser takes the no back first; submitting is its own step

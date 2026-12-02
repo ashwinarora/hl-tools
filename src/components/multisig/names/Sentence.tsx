@@ -6,7 +6,8 @@ import { Who } from "./Names";
 
 /**
  * A sentence built by a model, shown the section's way: an address with its
- * nickname in this treasury (when it has one), a moment in the reader's own
+ * nickname in this treasury (when it has one) and the whole address with a
+ * copy button in its tooltip, a moment in the reader's own
  * time zone with UTC on hover. Words like "You" stay words.
  */
 export function Sentence({ parts }: { parts: readonly Part[] }) {
@@ -17,7 +18,7 @@ export function Sentence({ parts }: { parts: readonly Part[] }) {
 				const key = `${i}:${p.text}`;
 				if (p.who !== undefined)
 					return p.text === shortAddress(p.who) ? (
-						<Who key={key} address={p.who} />
+						<Who key={key} address={p.who} tip />
 					) : (
 						<Fragment key={key}>{p.text}</Fragment>
 					);

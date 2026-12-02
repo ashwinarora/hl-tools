@@ -8,7 +8,7 @@ export const Route = createFileRoute("/privacy")({
 	component: PrivacyPage,
 });
 
-const UPDATED = "2026-10-20";
+const UPDATED = "2026-12-01";
 const REPO = SOCIAL.github;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -81,10 +81,12 @@ function PrivacyPage() {
 						Your browser keeps a few things locally: the selected network and
 						theme, recorded WebSocket sessions, the multi-sig proposals you made
 						or opened, names you gave treasuries in this browser, what you typed
-						into a Multisig form and have not created yet (for a week), and, in
-						the faucet miner, the wallets it generated. They never leave the
-						browser unless you export or share them. Clearing the site's data
-						removes them.
+						into a Multisig form and have not created yet (for a week), a
+						trading key made with Enable trading (until a day after it is handed
+						to Ashdex), and, in the faucet miner, the wallets it generated. They
+						never leave the browser unless you export or share them; a trading
+						key leaves it only in the link that opens Ashdex, after "#", the part
+						of a link a browser does not send to any website. Clearing the site's data removes them.
 					</p>
 					<p>
 						Connecting a wallet uses the wallet's own software. The Multisig

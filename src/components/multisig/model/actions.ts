@@ -10,7 +10,10 @@
 import {
 	type AccountMode,
 	type Address,
+	AGENT_NAME_MAX,
 	activationCharge,
+	agentNameParts,
+	agentNameWithExpiry,
 	Decimal,
 	fromPlain,
 	type Hex,
@@ -178,6 +181,60 @@ export function modeTargetFor(
 	return form.toMode || otherMode(mode);
 }
 
+/** The expiries the form offers at a click, in days; any whole number up to 180 can be typed. */
+export const AGENT_DAY_CHOICES = ["1", "7", "30", "90", "180"] as const;
+/** A whole number of days from 1 to 180, written as digits (see `agentDaysOf`). */
+export type AgentDays = string;
+export const DEFAULT_AGENT_DAYS: AgentDays = "7";
+/** Hyperliquid takes an expiry up to 180 days ahead (rules/multisig `AGENT_MAX_VALID_MS`). */
+export const AGENT_DAYS_MAX = 180;
+/** Named API wallets Hyperliquid allows an account with little traded volume (measured: errors `agent-limit`). */
+const AGENT_NAMED_USUAL = 3;
+const DAY_MS = 86_400_000;
+
+/**
+ * A number of days typed, from a link or from a stored draft: a whole number
+ * from 1 to 180, written without leading zeros; null for anything else.
+ */
+export function agentDaysOf(v: unknown): AgentDays | null {
+	const s =
+		typeof v === "number" ? String(v) : typeof v === "string" ? v.trim() : "";
+	if (!/^[0-9]{1,3}$/.test(s)) return null;
+	const n = Number(s);
+	return n >= 1 && n <= AGENT_DAYS_MAX ? String(n) : null;
+}
+
+/** The moment an API wallet approved by a proposal of this number stops acting. */
+export function agentValidUntil(nonce: number, days: AgentDays): number {
+	return nonce + Number(days) * DAY_MS;
+}
+
+/** Every sentence of an API wallet's expiry. */
+export const AGENT_EXPIRY = {
+	label: "Expires after",
+	day: (d: AgentDays) => (d === "1" ? "1 day" : `${d} days`),
+	custom: "Other",
+	customLabel: "Days",
+	days: `Enter a whole number of days from 1 to ${AGENT_DAYS_MAX}.`,
+	// measured: an API wallet still traded after its moment (fixtures/multisig/agent-expiry.json)
+	hint: "Hyperliquid lists it as expired then, with no proposal, but it may still trade for a while after. To stop it at once, remove it. To keep trading, approve a new key.",
+	unnamed:
+		"Give it a name to choose when it expires. Without one, Hyperliquid chooses.",
+	inName:
+		"Choose the expiry below rather than in the name: Hyperliquid reads the end of the name as the expiry.",
+	tooLong: `Hyperliquid takes a name of at most ${AGENT_NAME_MAX} characters.`,
+	replaces: (name: string) =>
+		`An API wallet named "${isolated(visibleText(name))}" is already approved: this one replaces it, and the old key stops acting for the treasury.`,
+	limit:
+		"This treasury already has three named API wallets. Hyperliquid may refuse a fourth for an account with little traded volume: remove one first, or use the name of one to replace it.",
+	beforeWindow:
+		"It expires before the signing window closes: if this is sent late, Hyperliquid refuses it as expired. Choose a longer time or send it soon.",
+	passed:
+		"This API wallet's expiry has passed by Hyperliquid's clock, so Hyperliquid would refuse it. Propose it again with a later one.",
+	tooFar:
+		"This API wallet's expiry is more than 180 days ahead by Hyperliquid's clock, so Hyperliquid would refuse it. Propose it again with a nearer one.",
+} as const;
+
 /** Every sentence of Remove API wallet. */
 export const REMOVE_AGENT = {
 	/** How a wallet is called in a sentence: by its name, or as the one without. */
@@ -232,6 +289,18 @@ export interface ActionForm {
 	readonly agentAddress: string;
 	readonly agentName: string;
 	/**
+	 * Approve API wallet: how many days it acts before Hyperliquid stops it,
+	 * counted from the proposal's number. Written into the signed name as
+	 * " valid_until <ms>"; a wallet without a name gets no expiry from here.
+	 */
+	readonly agentDays: AgentDays;
+	/**
+	 * Approve API wallet as "Enable trading": the key is this browser's own,
+	 * made for the signer to trade for the treasury in Ashdex
+	 * (model/tradingKeys.ts). The address and name are then not typed.
+	 */
+	readonly trading: boolean;
+	/**
 	 * Remove API wallet: the name of the wallet to remove, as Hyperliquid
 	 * knows it ("" is the one approved without a name); null while none is
 	 * chosen.
@@ -275,6 +344,8 @@ export const DEFAULT_FORM: ActionForm = {
 	toPerp: "perp",
 	agentAddress: "",
 	agentName: "",
+	agentDays: "7",
+	trading: false,
 	removeAgent: null,
 	toMode: "",
 	signers: "",
@@ -970,11 +1041,65 @@ export function buildAction(form: ActionForm, ctx: BuildContext): BuiltAction {
 					),
 				);
 			}
+			const name = form.agentName.trim();
+			if ([...name].length > AGENT_NAME_MAX)
+				issues.push(
+					issue("agent.name_length", "error", AGENT_EXPIRY.tooLong, {
+						path: "action.agentName",
+					}),
+				);
+			if (name && agentNameParts(name).validUntil !== null)
+				issues.push(
+					issue("agent.expiry_in_name", "error", AGENT_EXPIRY.inName, {
+						path: "action.agentName",
+					}),
+				);
+			// a name in use replaces that wallet; a fourth name may be refused (errors: agent-limit)
+			const listed = ctx.agents ?? null;
+			if (name && listed) {
+				const same = listed.find((a) => a.name === name);
+				if (same && same.address.toLowerCase() !== agent)
+					issues.push(
+						issue("agent.replaces", "warning", AGENT_EXPIRY.replaces(name), {
+							path: "action.agentName",
+						}),
+					);
+				else if (
+					!same &&
+					listed.filter((a) => a.name !== "").length >= AGENT_NAMED_USUAL
+				)
+					issues.push(
+						issue("agent.limit", "warning", AGENT_EXPIRY.limit, {
+							path: "action.agentName",
+						}),
+					);
+			}
+			// a wallet without a name gets Hyperliquid's own expiry (not measured for one from here)
+			const days = agentDaysOf(form.agentDays);
+			if (name && !days)
+				issues.push(
+					issue("agent.days", "error", AGENT_EXPIRY.days, {
+						path: "action.agentDays",
+					}),
+				);
+			const validUntil = name
+				? agentValidUntil(ctx.nonce, days ?? DEFAULT_AGENT_DAYS)
+				: null;
+			if (
+				validUntil !== null &&
+				validUntil <= nonceWindow(ctx.nonce).validUntil
+			)
+				issues.push(
+					issue("agent.expiry_window", "warning", AGENT_EXPIRY.beforeWindow, {
+						path: "action.agentDays",
+					}),
+				);
 			return done({
 				type: "approveAgent",
 				...head,
 				agentAddress: agent ?? "",
-				agentName: form.agentName.trim(),
+				agentName:
+					validUntil === null ? name : agentNameWithExpiry(name, validUntil),
 				nonce: ctx.nonce,
 			});
 		}
@@ -1412,6 +1537,7 @@ export function buildProposalInputs(
 			createdBy: ctx.createdBy ? ctx.createdBy.toLowerCase() : null,
 			supersedes: ctx.supersedes ?? null,
 			policyAtCreation: ctx.policyAtCreation ?? null,
+			trading: form.kind === "approveAgent" && form.trading,
 		})),
 	};
 }
@@ -1515,12 +1641,22 @@ export function formFromAction(
 					kind: "removeAgent",
 					removeAgent: str(action.agentName),
 				};
-			return {
-				...base,
-				kind: "approveAgent",
-				agentAddress: str(action.agentAddress),
-				agentName: str(action.agentName),
-			};
+			{
+				// the expiry comes back as the days it was given from its proposal's number
+				const parts = agentNameParts(str(action.agentName));
+				const nonce = typeof action.nonce === "number" ? action.nonce : null;
+				const days =
+					parts.validUntil !== null && nonce !== null
+						? agentDaysOf(Math.round((parts.validUntil - nonce) / DAY_MS))
+						: null;
+				return {
+					...base,
+					kind: "approveAgent",
+					agentAddress: str(action.agentAddress),
+					agentName: parts.name,
+					agentDays: days ?? DEFAULT_AGENT_DAYS,
+				};
+			}
 		case "userSetAbstraction": {
 			const toMode = modeTargetOf(action);
 			// any other mode has no form: it stays as it was written
@@ -1607,9 +1743,12 @@ export function formFromProposal(
 ): Partial<ActionForm> {
 	const network = old.payload.network;
 	const move = other && stepNumber(old) === 1 ? moveOf(old, other) : null;
-	return move
-		? formFromMove(move, network)
-		: formFromAction(old.payload.action, network);
+	if (move) return formFromMove(move, network);
+	const form = formFromAction(old.payload.action, network);
+	// a trading key is proposed again as one: the form finds this browser's key
+	return old.meta.trading && form.kind === "approveAgent"
+		? { ...form, trading: true }
+		: form;
 }
 
 /** The action as raw JSON, without the three fields this page sets, so the paste is not "overridden" at once. */
@@ -1642,6 +1781,8 @@ export function fieldOf(i: Issue): keyof ActionForm | null {
 			return "agentAddress";
 		case "action.agentName":
 			return "agentName";
+		case "action.agentDays":
+			return "agentDays";
 		case "action.removeAgent":
 			return "removeAgent";
 		case "action.abstraction":

@@ -70,6 +70,7 @@ export function makeProposal(
 		action?: PlainObject;
 		title?: string;
 		nonce?: number;
+		trading?: boolean;
 	} = {},
 ): Proposal {
 	const r = createProposal(
@@ -81,6 +82,7 @@ export function makeProposal(
 			nonce: over.nonce ?? NONCE,
 			title: over.title ?? "test proposal",
 			policyAtCreation: POLICY,
+			trading: over.trading,
 		},
 		{ now: NOW },
 	);

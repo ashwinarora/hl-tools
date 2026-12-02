@@ -39,11 +39,12 @@ function seedV1(): Promise<void> {
 }
 
 describe("idb", () => {
-	it("creates both stores on a fresh database", async () => {
+	it("creates every store on a fresh database", async () => {
 		const db = await openDb();
 		expect(db.version).toBe(DB_VERSION);
 		expect([...db.objectStoreNames].sort()).toEqual([
 			"proposals",
+			"tradingKeys",
 			"wsSessions",
 		]);
 		expect([
@@ -59,6 +60,36 @@ describe("idb", () => {
 		expect(sessions[0]?.savedAt).toBe(5);
 		const db = await openDb();
 		expect(db.objectStoreNames.contains("proposals")).toBe(true);
+		expect(db.objectStoreNames.contains("tradingKeys")).toBe(true);
+		db.close();
+	});
+
+	it("upgrades a version-2 database and keeps its proposals", async () => {
+		await new Promise<void>((resolve, reject) => {
+			const req = indexedDB.open(DB_NAME, 2);
+			req.onupgradeneeded = () => {
+				req.result.createObjectStore("wsSessions", {
+					keyPath: "id",
+					autoIncrement: true,
+				});
+				req.result
+					.createObjectStore("proposals", { keyPath: "digest" })
+					.createIndex("updatedAt", "updatedAt");
+			};
+			req.onsuccess = () => {
+				const t = req.result.transaction("proposals", "readwrite");
+				t.objectStore("proposals").add({ digest: "0x2", updatedAt: 1 });
+				t.oncomplete = () => {
+					req.result.close();
+					resolve();
+				};
+			};
+			req.onerror = () => reject(req.error);
+		});
+		const kept = await idbRequest("proposals", "readonly", (s) => s.get("0x2"));
+		expect(kept).toEqual({ digest: "0x2", updatedAt: 1 });
+		const db = await openDb();
+		expect(db.objectStoreNames.contains("tradingKeys")).toBe(true);
 		db.close();
 	});
 

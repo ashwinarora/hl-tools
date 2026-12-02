@@ -275,3 +275,58 @@ describe("the line that says a draft is back", () => {
 		expect(DRAFT_COPY.clear).toBe("Clear");
 	});
 });
+
+describe("a link from Ashdex and a draft", () => {
+	it("wins over a draft that approves another key, and keeps one for the same key", () => {
+		const stored = {
+			form: form({
+				kind: "approveAgent",
+				agentAddress: RECIPIENT,
+				agentName: "edited",
+			}),
+			at: NOW,
+		};
+		expect(
+			proposeDraftFor(stored, {
+				kind: "approveAgent",
+				agentAddress: "0xdbe64add3251883ba828aa29d9ab39860a67be89",
+			}),
+		).toBe(null);
+		expect(
+			proposeDraftFor(stored, {
+				kind: "approveAgent",
+				agentAddress: RECIPIENT.toUpperCase().replace("0X", "0x"),
+			}),
+		).toBe(stored);
+	});
+
+	it("keeps the days of a stored approval, any whole number up to 180, and drops the rest", () => {
+		expect(restoredForm({ ...form(), agentDays: "30" })?.agentDays).toBe("30");
+		expect(restoredForm({ ...form(), agentDays: "45" })?.agentDays).toBe("45");
+		for (const bad of ["0", "181", "2.5", "", "x", 45])
+			expect(restoredForm({ ...form(), agentDays: bad })?.agentDays).toBe(
+				typeof bad === "number" ? "45" : "7",
+			);
+		expect(restoredForm({ kind: "approveAgent" })?.agentDays).toBe("7");
+	});
+});
+
+describe("Enable trading and a draft", () => {
+	const trading = {
+		form: form({ kind: "approveAgent", trading: true, agentDays: "30" }),
+		at: NOW,
+	};
+	const plain = { form: form({ kind: "approveAgent" }), at: NOW };
+	it("a link to Enable trading takes a trading draft only, and one to Approve API wallet the other", () => {
+		expect(proposeDraftFor(trading, { kind: "trade" })).toBe(trading);
+		expect(proposeDraftFor(plain, { kind: "trade" })).toBe(null);
+		expect(proposeDraftFor(trading, { kind: "approveAgent" })).toBe(null);
+		expect(proposeDraftFor(plain, { kind: "approveAgent" })).toBe(plain);
+	});
+	it("keeps whether it was Enable trading, and nothing else in its place", () => {
+		expect(restoredForm(trading.form)?.trading).toBe(true);
+		expect(restoredForm({ ...trading.form, trading: "yes" })?.trading).toBe(
+			false,
+		);
+	});
+});

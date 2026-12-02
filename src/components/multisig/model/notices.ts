@@ -10,6 +10,8 @@
 export type NoticeId =
 	/** Hyperliquid's record has no transaction, or a refused one, for a proposal reported accepted. */
 	| "record"
+	/** Its proposer's browser does not hold the trading key it approves. */
+	| "trading-key"
 	/** Hyperliquid would refuse it as things stand: the mode, a send to itself. */
 	| "refused-now"
 	/** The treasury cannot cover the amount now. */
@@ -37,6 +39,7 @@ export type NoticeId =
 
 const STOP: readonly NoticeId[] = [
 	"record",
+	"trading-key",
 	"refused-now",
 	"shortfall",
 	"older-sends",

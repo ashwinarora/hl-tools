@@ -124,7 +124,7 @@ export function SignaturesPanel({
 								)
 							}
 						>
-							<Who address={a} className="text-[13px]" />{" "}
+							<Who address={a} tip className="text-[13px]" />{" "}
 							{a === me && <Tag tone="you">you</Tag>}{" "}
 							{a === finaliser && <Tag>finaliser</Tag>}
 						</PersonRow>

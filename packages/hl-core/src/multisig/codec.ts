@@ -96,6 +96,10 @@ export function encodeProposal(
 				...(p.meta.steps
 					? [["steps", plain([...p.meta.steps])] as [string, JsonNode]]
 					: []),
+				// the same for an API wallet's key made to trade
+				...(p.meta.trading
+					? [["trading", plain(true)] as [string, JsonNode]]
+					: []),
 			]),
 		],
 		[
@@ -234,6 +238,8 @@ export async function mergeProposals(
 		// never filled in from the other copy: null means "stands alone", and a
 		// copy passed around by hand must not be able to tie this proposal to another
 		steps: a.meta.steps,
+		// the same for a trading key: the first copy says it, or nobody does
+		...(a.meta.trading ? { trading: true as const } : {}),
 	};
 	return {
 		merged: {

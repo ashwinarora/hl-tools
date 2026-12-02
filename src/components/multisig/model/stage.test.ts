@@ -114,7 +114,7 @@ describe("deriveStage", () => {
 		const out = await stage(p, { wallet: OUTSIDER });
 		expect(out.role).toBe("outsider");
 		expect(out.signReason).toBe(
-			`${shortAddress(OUTSIDER)} is not one of this treasury's signers.`,
+			`The connected wallet ${OUTSIDER} is not one of this treasury's signers. Switch to a signer's wallet to sign.`,
 		);
 	});
 

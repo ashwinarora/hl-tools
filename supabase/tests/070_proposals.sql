@@ -61,6 +61,12 @@ select lives_ok($$ select tests.try_doc('{}') $$, 'the reference document is acc
 reset role;
 delete from public.proposals where digest = tests.digest(900);
 set local role authenticated;
+-- an approval whose key its proposer's browser made says so in meta, which the guard keeps as written
+select lives_ok($$ select tests.try_doc('{"meta":{"kind":"user-signed","title":"Trade","note":null,"trading":true}}') $$, 'meta may say the key was made to trade');
+select is((select document::jsonb -> 'meta' ->> 'trading' from public.proposals where digest = tests.digest(900)), 'true', 'and the relay keeps it');
+reset role;
+delete from public.proposals where digest = tests.digest(900);
+set local role authenticated;
 select throws_ok($$ select tests.try_doc(jsonb_build_object('digest', tests.digest(901))) $$, 'P0001', 'relay.document_mismatch', 'a document claiming another digest');
 select throws_ok($$ select tests.try_doc('{}', '{"network":"mainnet"}') $$, 'P0001', 'relay.document_mismatch', 'a document for the other network');
 select throws_ok($$ select tests.try_doc('{}', jsonb_build_object('multiSigUser', tests.addr(11))) $$, 'P0001', 'relay.document_mismatch', 'a document for another treasury');

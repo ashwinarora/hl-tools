@@ -477,7 +477,8 @@ export function PersonRow({
 }) {
 	return (
 		<div className="flex items-center justify-between gap-2.5 border-t border-border py-[9px] first:border-t-0 first:pt-0 last:pb-0">
-			<span className="min-w-0">{children}</span>
+			{/* takes the row's free width, so what is inside can size itself by it */}
+			<span className="min-w-0 flex-1">{children}</span>
 			{trailing}
 		</div>
 	);

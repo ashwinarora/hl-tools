@@ -51,6 +51,7 @@ import {
 	type ActionForm,
 	type ActionKind,
 	actionTypeOf,
+	agentDaysOf,
 	buildProposalInputs,
 	DEFAULT_FORM,
 	destinationOf,
@@ -58,6 +59,7 @@ import {
 	formFromProposal,
 	sourcePocket,
 } from "../model/actions";
+import { ashdexOrigin } from "../model/ashdex";
 import { isNonZero } from "../model/chain/columns";
 import { type InnerChain, innerChain } from "../model/chains";
 import { CHANGE } from "../model/change";
@@ -68,8 +70,7 @@ import {
 	proposeDraftFor,
 } from "../model/drafts";
 import { likeWaiting } from "../model/duplicates";
-
-import { loadProposal, saveProposal } from "../model/history";
+import { listProposals, loadProposal, saveProposal } from "../model/history";
 import { maxFor } from "../model/max";
 import {
 	DATED_AHEAD,
@@ -91,7 +92,7 @@ import {
 	signingChainOf,
 	signingNetwork,
 } from "../model/signingNetwork";
-import { stillCounts } from "../model/stage";
+import { notASigner, stillCounts } from "../model/stage";
 import { isStakingKind, planStaking, STAKING } from "../model/staking";
 import {
 	done as doneToast,
@@ -99,6 +100,9 @@ import {
 	TOAST_LINES,
 	TOAST_TITLES,
 } from "../model/toasts";
+import { TRADING, type TradingFormKey } from "../model/trading";
+import { keyForForm, noteProposal } from "../model/tradingKeyStore";
+import { storedState, validUntilOf } from "../model/tradingKeys";
 import { linkTransport } from "../model/transport";
 import {
 	isVaultKind,
@@ -131,6 +135,7 @@ import { Split } from "../shell/Split";
 import { SwitchToSigner } from "../shell/SwitchToSigner";
 import { useDraft } from "../shell/useDraft";
 import { usePageNetwork } from "../shell/usePageNetwork";
+import { useMounted } from "../shell/WalletBox";
 import { TreasuryStrip } from "../TreasuryStrip";
 import { useKnownProposals } from "../treasury/useKnownProposals";
 import { useTreasuryNames } from "../treasuryName";
@@ -148,6 +153,9 @@ const FIELD_NOTES: ReadonlySet<string> = new Set([
 	"action.self_send",
 	"withdraw.own_address",
 	"agent.in_use",
+	"agent.expiry_window",
+	"agent.replaces",
+	"agent.limit",
 ]);
 
 /** Shown only once the user has tried to create: an untouched form is not an error. */
@@ -196,6 +204,8 @@ export function ProposeScreen(props: {
 	vault?: string;
 	/** The network in the link; a link without one takes the header's and is rewritten. */
 	network?: string;
+	/** For Approve API wallet: the key, name and expiry a link from Ashdex fills in. */
+	approve?: ApproveLink;
 }) {
 	const navigate = useNavigate();
 	const page = usePageNetwork(props.network, (network) => {
@@ -211,15 +221,23 @@ export function ProposeScreen(props: {
 			// starts a new form: the form on screen is always the one the link names
 			// (and for a removal, another wallet: "remove A" then "remove B")
 			// (and for a vault form, another vault)
-			key={`${page.network}:${props.treasury ?? ""}:${props.kind ?? ""}:${props.supersedes ?? ""}:${props.agent === undefined ? "" : `agent=${props.agent}`}:${props.vault ?? ""}`}
+			key={`${page.network}:${props.treasury ?? ""}:${props.kind ?? ""}:${props.supersedes ?? ""}:${props.agent === undefined ? "" : `agent=${props.agent}`}:${props.vault ?? ""}:${props.approve ? `approve=${props.approve.agentAddress}:${props.approve.agentName ?? ""}:${props.approve.agentDays ?? ""}` : ""}`}
 			treasury={props.treasury}
 			supersedes={props.supersedes}
 			kind={props.kind}
 			agent={props.agent}
 			vault={props.vault}
 			network={page.network}
+			approve={props.approve}
 		/>
 	);
+}
+
+/** What a link from Ashdex fills in on Approve API wallet: all of it public. */
+export interface ApproveLink {
+	readonly agentAddress: string;
+	readonly agentName?: string;
+	readonly agentDays?: string;
 }
 
 /** The form a link opens: empty, or on the kind (and the API wallet or the vault) it asks for. */
@@ -227,10 +245,14 @@ function formForLink(
 	kind?: string,
 	agent?: string,
 	vault?: string,
+	approve?: ApproveLink,
 ): ActionForm {
 	// the Signers card's "Convert back" opens the same form on that choice
 	if (kind === "convertBack")
 		return { ...DEFAULT_FORM, kind: "changeSigners", signers: "null" };
+	// "Enable trading" is Approve API wallet with this browser's key, where Ashdex is linked
+	if (kind === "trade")
+		return { ...DEFAULT_FORM, kind: "approveAgent", trading: true };
 	const named = ACTION_KINDS.find((k) => k.kind === kind)?.kind;
 	// a vault form only where this copy of the app can sign what it makes
 	const asked =
@@ -241,6 +263,19 @@ function formForLink(
 	// a row of the Vaults tab names its vault; anything but an address is not taken
 	if (asked && isVaultKind(asked) && vault && ADDRESS_RE.test(vault.trim()))
 		return { ...DEFAULT_FORM, kind: asked, vault: vault.trim().toLowerCase() };
+	// Ashdex made a key and asks the signers to approve it; anything but an address is not taken
+	if (
+		asked === "approveAgent" &&
+		approve &&
+		ADDRESS_RE.test(approve.agentAddress.trim())
+	)
+		return {
+			...DEFAULT_FORM,
+			kind: asked,
+			agentAddress: approve.agentAddress.trim().toLowerCase(),
+			agentName: approve.agentName?.trim() ?? "",
+			agentDays: agentDaysOf(approve.agentDays) ?? DEFAULT_FORM.agentDays,
+		};
 	return asked ? { ...DEFAULT_FORM, kind: asked } : DEFAULT_FORM;
 }
 
@@ -256,6 +291,7 @@ function ProposeForm({
 	agent,
 	vault,
 	network,
+	approve,
 }: {
 	treasury?: string;
 	supersedes?: string;
@@ -263,13 +299,14 @@ function ProposeForm({
 	agent?: string;
 	vault?: string;
 	network: Network;
+	approve?: ApproveLink;
 }) {
 	const hydrated = useNetworkHydrated();
 	const navigate = useNavigate();
 	const client = useQueryClient();
 	const wallet = useWalletSigner();
 	const [form, setForm] = useState<ActionForm>(() =>
-		formForLink(kind, agent, vault),
+		formForLink(kind, agent, vault, approve),
 	);
 	const [attempted, setAttempted] = useState(false);
 	/** Fields the reader has been in and left: "required" is said for those only. */
@@ -286,6 +323,7 @@ function ProposeForm({
 	} | null>(null);
 	// The preview hashes with a nonce taken when the page opened; the real one is taken on create.
 	const [previewNow] = useState(() => Date.now());
+	const mounted = useMounted();
 	const [superseded, setSuperseded] = useState<Proposal | null>(null);
 	// why a proposal named in the link was not used as the starting point
 	const [notCopied, setNotCopied] = useState<string | null>(null);
@@ -323,12 +361,13 @@ function ProposeForm({
 			supersedes,
 			agent,
 			vault,
+			agentAddress: approve?.agentAddress,
 		});
 		if (!stored) return;
 		if (!kindOffered(stored.form.kind, signingNetwork() !== null)) return;
 		setForm(stored.form);
 		setRestoredAt(stored.at);
-	}, [kept.hydrated, kept.stored, kind, supersedes, agent, vault]);
+	}, [kept.hydrated, kept.stored, kind, supersedes, agent, vault, approve]);
 
 	const set = <K extends keyof ActionForm>(key: K, value: ActionForm[K]) => {
 		touched.current = true;
@@ -349,7 +388,7 @@ function ProposeForm({
 		kept.clear();
 		touched.current = false;
 		setRestoredAt(null);
-		setForm(formForLink(kind, agent, vault));
+		setForm(formForLink(kind, agent, vault, approve));
 	};
 	const target = useMemo<AccountTarget | null>(
 		() => (hydrated && address ? { address, network } : null),
@@ -739,6 +778,7 @@ function ProposeForm({
 	// a unified treasury has one balance: nothing to move between perps and spot
 	// a vault action is signed as a code: without the signing network this copy cannot sign one
 	const canSignCodes = signingNetwork() !== null;
+	const ashdex = ashdexOrigin(network) !== null;
 	const kinds = ACTION_KINDS.filter(
 		(k) =>
 			!(unified && k.kind === "usdClassTransfer") &&
@@ -761,8 +801,15 @@ function ProposeForm({
 							{ value: k.kind as string, label: k.label },
 							{ value: "convertBack", label: CHANGE.backChoice },
 						]
-					: [{ value: k.kind as string, label: k.label }],
+					: k.kind === "approveAgent" && ashdex
+						? // so is trading with a key of one's own: its own choice, before the plain one
+							[
+								{ value: "trade", label: TRADING.choice },
+								{ value: k.kind as string, label: k.label },
+							]
+						: [{ value: k.kind as string, label: k.label }],
 	);
+	const tradingOn = form.kind === "approveAgent" && form.trading && ashdex;
 	const converting =
 		form.kind === "changeSigners" && form.signers.trim() === "null";
 	const window = describeWindow(previewNonce, previewNow);
@@ -791,6 +838,69 @@ function ProposeForm({
 	const ready = state.isMultiSig === true;
 	// the wallet is the treasury account itself: it can draft, never sign
 	const itself = ready && isItself(me, address);
+
+	// Enable trading: this browser's key for this signer, made once and found again
+	const [tradingKey, setTradingKey] = useState<TradingFormKey | null>(null);
+	const wantsKey = form.kind === "approveAgent" && form.trading && ashdex;
+	const keyFor =
+		wantsKey && iAmSigner && address && me
+			? `${network}:${address}:${me}`
+			: null;
+	useEffect(() => {
+		if (!wantsKey) return setTradingKey(null);
+		if (!me) return setTradingKey({ kind: "connect" });
+		if (!ready || !state.policy) return setTradingKey({ kind: "reading" });
+		if (itself) return setTradingKey({ kind: "itself" });
+		if (!iAmSigner) return setTradingKey({ kind: "not-signer", wallet: me });
+	}, [wantsKey, me, ready, state.policy, itself, iAmSigner]);
+	useEffect(() => {
+		if (!keyFor || !address || !me) return;
+		let gone = false;
+		setTradingKey({ kind: "making" });
+		void keyForForm({ network, treasury: address, signer: me })
+			.then(async (key) => {
+				const now = Date.now();
+				const held = await listProposals().catch(() => []);
+				const open = new Set(
+					held
+						.filter((p) => storedState(p, now) === "open")
+						.map((p) => p.digest),
+				);
+				if (gone) return;
+				setTradingKey({
+					kind: "ready",
+					key,
+					waiting: key.digests.filter((d) => open.has(d)),
+				});
+			})
+			.catch(() => {
+				if (!gone) setTradingKey({ kind: "failed" });
+			});
+		return () => {
+			gone = true;
+		};
+	}, [keyFor, network, address, me]);
+	// the form carries the key's public half, whatever a draft put back: never typed, never the key
+	const shownKey = tradingKey?.kind === "ready" ? tradingKey.key : null;
+	useEffect(() => {
+		if (!shownKey || !form.trading) return;
+		if (
+			form.agentAddress === shownKey.address &&
+			form.agentName === shownKey.name
+		)
+			return;
+		setForm((f) => ({
+			...f,
+			agentAddress: shownKey.address,
+			agentName: shownKey.name,
+		}));
+	}, [shownKey, form.trading, form.agentAddress, form.agentName]);
+	// a trading form proposes only the key this browser holds, and only once it is shown
+	const tradingUnready =
+		form.kind === "approveAgent" &&
+		form.trading &&
+		(tradingKey?.kind !== "ready" ||
+			form.agentAddress !== tradingKey.key.address);
 
 	// One proposal per press: a second click before the first has finished
 	// (a double click, a stuck button) would otherwise make a second proposal.
@@ -880,6 +990,19 @@ function ProposeForm({
 			const saved: Proposal[] = [];
 			for (const proposal of proposals)
 				saved.push((await saveProposal(proposal)).proposal);
+			// the trading key now waits for this proposal (it is deleted once nothing can approve it)
+			const tradingFirst = saved[0];
+			if (tradingFirst?.meta.trading) {
+				const action = tradingFirst.payload.action as {
+					agentAddress?: unknown;
+					agentName?: unknown;
+				};
+				await noteProposal(
+					String(action.agentAddress),
+					tradingFirst.digest,
+					validUntilOf(String(action.agentName)),
+				);
+			}
 			// it is a proposal now: nothing half-filled is left to keep
 			kept.clear();
 			await client.invalidateQueries({ queryKey: ["multisig-proposals"] });
@@ -1003,8 +1126,10 @@ function ProposeForm({
 													: converting
 														? // its own line, not Change signers' (audit F-079)
 															CHANGE.backDescription
-														: ACTION_KINDS.find((k) => k.kind === form.kind)
-																?.description
+														: tradingOn
+															? TRADING.description
+															: ACTION_KINDS.find((k) => k.kind === form.kind)
+																	?.description
 										}
 									>
 										<div className="space-y-4">
@@ -1032,7 +1157,9 @@ function ProposeForm({
 															? "vault"
 															: converting
 																? "convertBack"
-																: form.kind
+																: tradingOn
+																	? "trade"
+																	: form.kind
 												}
 												onChange={(v) => {
 													set(
@@ -1043,11 +1170,22 @@ function ProposeForm({
 																? "vaultDeposit"
 																: v === "convertBack"
 																	? "changeSigners"
-																	: (v as ActionKind),
+																	: v === "trade"
+																		? "approveAgent"
+																		: (v as ActionKind),
 													);
 													// the signers field says which of the two it is
 													if (v === "convertBack") set("signers", "null");
 													else if (converting) set("signers", "");
+													// and so does `trading`: the key's address and name are not typed
+													if (v === "trade") {
+														set("trading", true);
+														set("agentName", "");
+													} else if (form.trading) {
+														set("trading", false);
+														set("agentAddress", "");
+														set("agentName", "");
+													}
 												}}
 												options={choices}
 											/>
@@ -1121,6 +1259,8 @@ function ProposeForm({
 													movable={movable}
 													agents={state.agents}
 													agentsFailed={!!state.agentsError}
+													treasury={address}
+													trading={tradingOn ? tradingKey : null}
 													modeFailed={state.modeFailed}
 													now={now}
 													max={amountMax}
@@ -1301,7 +1441,10 @@ function ProposeForm({
 										description="What every signer will sign."
 										bodyClassName="p-3.5"
 									>
-										{action && described ? (
+										{/* once in the browser: the preview counts from the moment the
+										page opened (its number, signing window, an API wallet's
+										expiry), which the server's clock does not share */}
+										{mounted && action && described ? (
 											<div className="space-y-3">
 												<div>
 													{secondDescribed && (
@@ -1445,7 +1588,8 @@ function ProposeForm({
 														!draft.input ||
 														wallet.busy ||
 														orderUnknown ||
-														busyCreating
+														busyCreating ||
+														tradingUnready
 													}
 													onClick={() =>
 														void wallet.run("Waiting for the wallet…", () =>
@@ -1464,7 +1608,8 @@ function ProposeForm({
 														!draft.input ||
 														wallet.busy ||
 														orderUnknown ||
-														busyCreating
+														busyCreating ||
+														tradingUnready
 													}
 													onClick={() => void create(false)}
 												>
@@ -1495,9 +1640,16 @@ function ProposeForm({
 													className="text-xs"
 												/>
 											) : ready && !iAmSigner ? (
-												<p className="text-xs text-muted-foreground">
+												<p
+													data-not-signer
+													className={
+														wallet.address
+															? "text-[13px] text-warning"
+															: "text-xs text-muted-foreground"
+													}
+												>
 													{wallet.address
-														? `${short(wallet.address)} is not one of this treasury's signers, so it can draft a proposal but not sign it.`
+														? `${notASigner(wallet.address.toLowerCase())} It can still draft a proposal and pass it on.`
 														: "Connect a signer's wallet to sign on the spot, or create the proposal unsigned and pass it on."}
 												</p>
 											) : null}
@@ -1518,6 +1670,19 @@ function ProposeForm({
 																	? RELAY_COPY.unreachableLocal
 																	: ""}
 												</p>
+											)}
+											{/* signed out: the way to share it as it is created, right there */}
+											{hydrated && ready && relay.mode === "signed-out" && (
+												<div>
+													<Btn
+														size="sm"
+														variant="outline"
+														data-sign-in
+														onClick={() => relay.signIn()}
+													>
+														{RELAY_COPY.signInButton}
+													</Btn>
+												</div>
 											)}
 											{twoSteps && (
 												<p className="text-xs text-muted-foreground">
@@ -1572,7 +1737,7 @@ function ProposeForm({
 											)}
 										</div>
 									</Panel>
-									{action && (
+									{mounted && action && (
 										<Panel
 											title="The exact action (for experts)"
 											description="As every signer will sign it. Its time field is set when you create it."

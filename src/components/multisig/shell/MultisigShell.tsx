@@ -1,7 +1,13 @@
 import type { Address, Network } from "@hl-tools/core";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import {
+	ArrowUpRight,
+	ChevronDown,
+	Search,
+	ShieldCheck,
+	X,
+} from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { MULTISIG_WRAP } from "#/components/Header";
 import { RULE_SOURCES_SPLAT } from "#/lib/docs/ruleSources";
 import { tool, toolRuleSets, toolVerifiedAt } from "#/lib/tools";
@@ -24,6 +30,11 @@ import {
 	tabTitle,
 } from "../model/relay/inbox";
 import { shortAddress } from "../model/stage";
+import {
+	matchesTreasury,
+	SEARCH_COPY,
+	SEARCH_FROM,
+} from "../model/treasurySearch";
 import { relayConfig } from "../relay/config";
 import { useOpenProposals } from "../relay/openProposals";
 import { useTreasuries } from "../relay/queries";
@@ -33,6 +44,7 @@ import { Count, Tag } from "./kit";
 import { Rail, RailHeading, RailLink, SectionMark } from "./Rail";
 import { BelowTitleProvider } from "./ShellPage";
 import { useStickyTop } from "./useStickyTop";
+import { useSweepTradingKeys } from "./useTradingKeys";
 import { WalletBox, WalletSummary } from "./WalletBox";
 
 /**
@@ -46,6 +58,8 @@ export function MultisigShell({ children }: { children: ReactNode }) {
 	// every way into the wizard names the network it is for
 	const network = useNetwork();
 	const rail = useStickyTop<HTMLElement>();
+	// trading keys whose time is over go as the section opens
+	useSweepTradingKeys();
 	return (
 		<div className={MULTISIG_WRAP}>
 			{/* Wider than the hub's pages: the rail stays slim, the screen takes the rest. */}
@@ -163,6 +177,16 @@ function UnreadDot() {
 /** Signed in: the inbox, then the wallet's treasuries on the header's network. */
 function RailNav() {
 	const nav = useNav();
+	const [searching, setSearching] = useState(false);
+	const [query, setQuery] = useState("");
+	const searchable = nav.treasuries.length > SEARCH_FROM;
+	const shown = searching
+		? nav.treasuries.filter((t) => matchesTreasury(t, query))
+		: nav.treasuries;
+	const close = () => {
+		setSearching(false);
+		setQuery("");
+	};
 	return (
 		<>
 			<nav className="flex flex-col gap-0.5">
@@ -180,9 +204,48 @@ function RailNav() {
 				</RailLink>
 			</nav>
 			<div>
-				<RailHeading>My treasuries</RailHeading>
+				<div className="flex items-center justify-between pr-1">
+					<RailHeading>My treasuries</RailHeading>
+					{searchable && !searching && (
+						<button
+							type="button"
+							onClick={() => setSearching(true)}
+							title={SEARCH_COPY.open}
+							aria-label={SEARCH_COPY.open}
+							className="-mt-1 inline-grid size-6 place-items-center rounded text-subtle-foreground hover:bg-surface-2 hover:text-foreground"
+						>
+							<Search className="size-3.5" aria-hidden />
+						</button>
+					)}
+				</div>
+				{searching && (
+					<div className="mb-1 flex items-center gap-1 px-1.5">
+						<input
+							// biome-ignore lint/a11y/noAutofocus: it opens on a click that asks for it
+							autoFocus
+							type="search"
+							value={query}
+							onChange={(e) => setQuery(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === "Escape") close();
+							}}
+							placeholder={SEARCH_COPY.label}
+							aria-label={SEARCH_COPY.label}
+							className="h-8 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						/>
+						<button
+							type="button"
+							onClick={close}
+							title={SEARCH_COPY.clear}
+							aria-label={SEARCH_COPY.clear}
+							className="inline-grid size-7 place-items-center rounded text-subtle-foreground hover:bg-surface-2 hover:text-foreground"
+						>
+							<X className="size-3.5" aria-hidden />
+						</button>
+					</div>
+				)}
 				<nav className="flex flex-col gap-0.5">
-					{nav.treasuries.map((t) => (
+					{shown.map((t) => (
 						<RailLink
 							key={`${t.network}:${t.address}`}
 							to="/multisig/t/$network/$address"
@@ -216,6 +279,11 @@ function RailNav() {
 							{t.name}
 						</RailLink>
 					))}
+					{searching && query.trim() && shown.length === 0 && (
+						<span className="px-2.5 py-1.5 text-[13px] text-muted-foreground">
+							{SEARCH_COPY.none(query.trim())}
+						</span>
+					)}
 					{nav.treasuries.length === 0 && (
 						<span className="px-2.5 py-1.5 text-[13px] text-muted-foreground">
 							{nav.loading

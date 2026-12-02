@@ -17,7 +17,7 @@ export const HELP = {
 	},
 	signer: {
 		title: "Signer",
-		body: "One of the wallets the treasury lists as allowed to approve its actions. A signer approves with their own wallet. Nobody can sign for them, and this site never holds a key.",
+		body: "One of the wallets the treasury lists as allowed to approve its actions. A signer approves with their own wallet. Nobody can sign for them, and this site never holds a wallet's key.",
 	},
 	threshold: {
 		title: "Threshold",
@@ -41,7 +41,7 @@ export const HELP = {
 	},
 	apiWallet: {
 		title: "API wallet",
-		body: "A separate key the treasury has allowed to act for it, usually for a bot. Without the signers it can trade with everything the treasury holds and move it into vaults. It cannot send funds to another account or withdraw them. Approve one only for a bot you trust.",
+		body: "A separate key the treasury has allowed to act for it: a signer's trading key, or a bot's. Without the signers it can trade with everything the treasury holds and move it into vaults. It cannot send funds to another account or withdraw them.",
 	},
 	treasuryAccount: {
 		title: "Treasury account",

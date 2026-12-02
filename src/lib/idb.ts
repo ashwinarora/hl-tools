@@ -8,13 +8,17 @@
  * - `wsSessions`: recorded WebSocket sessions (bounded to MAX_SESSIONS).
  * - `proposals`: multi-sig proposal documents keyed by digest (see
  *   `src/components/multisig/model/history.ts`).
+ * - `tradingKeys`: a treasury's trading keys, keyed by the API wallet's
+ *   address (see `src/components/multisig/model/tradingKeyStore.ts`). The one
+ *   kind of key this site makes and holds: each is deleted a day after it was
+ *   handed to Ashdex, or once nothing can approve it.
  */
 
 import type { WsSessionFile } from "@hl-tools/core";
 
 export const DB_NAME = "hl-tools";
-export const DB_VERSION = 2;
-export type StoreName = "wsSessions" | "proposals";
+export const DB_VERSION = 3;
+export type StoreName = "wsSessions" | "proposals" | "tradingKeys";
 const MAX_SESSIONS = 20;
 
 export interface StoredSession {
@@ -31,6 +35,8 @@ function upgrade(db: IDBDatabase): void {
 		const store = db.createObjectStore("proposals", { keyPath: "digest" });
 		store.createIndex("updatedAt", "updatedAt");
 	}
+	if (!db.objectStoreNames.contains("tradingKeys"))
+		db.createObjectStore("tradingKeys", { keyPath: "address" });
 }
 
 export function openDb(): Promise<IDBDatabase> {

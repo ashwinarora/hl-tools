@@ -5,17 +5,17 @@ covers: [safety]
 keywords: [security, trust, who runs it, open source, AGPL, scam]
 ---
 
-The short answer: hl-tools never holds your wallet's keys, and nothing happens to your money unless you approve it in your own wallet. The one exception is the faucet miner: it creates wallets of its own in this browser, and they sign their own steps ([below](#things-worth-knowing)). This page explains the parts that need a closer look.
+The short answer: hl-tools never holds your wallet's keys, and nothing happens to your money unless you approve it in your own wallet. There are two exceptions, both keys this site makes in your browser, never your wallet's ([below](#things-worth-knowing)): the faucet miner's wallets, and a treasury's trading key when a signer enables trading. This page explains the parts that need a closer look.
 
 ## What hl-tools cannot do
 
-- **Sign for you.** It has no key of yours and never asks for one or for a seed phrase. Every signature comes from your wallet, after you approve it there.
+- **Sign for you.** It has no key of your wallet's and never asks for one or for a seed phrase. Every signature comes from your wallet, after you approve it there.
 - **Change what was signed.** In the Multisig, the amount, the destination and every other field are fixed when the proposal is made. A finaliser can only send it exactly as it was signed.
 - **Move a treasury's money alone.** Only the treasury's signers, as many of them as it requires, can approve an action. hl-tools is not one of them.
 
 ## What hl-tools keeps, and where
 
-**In your browser:** the network and theme you chose, proposals you made or opened, recorded WebSocket sessions, what you typed into a Multisig form and did not finish (kept for <Fact id="draftKept" />), names you gave treasuries, and the faucet miner's generated wallets. Clearing this site's data in your browser removes them.
+**In your browser:** the network and theme you chose, proposals you made or opened, recorded WebSocket sessions, what you typed into a Multisig form and did not finish (kept for <Fact id="draftKept" />), names you gave treasuries, the faucet miner's generated wallets, and a trading key you made with Enable trading. Clearing this site's data in your browser removes them.
 
 **On the hl-tools server, only if you sign in to the Multisig:** your wallet address, the treasuries you and your co-signers added, the proposals and signatures you share, nicknames, and what you marked as read. Your co-signers see these, and so can the server's operator. The [privacy policy](/privacy) lists every item.
 
@@ -49,6 +49,9 @@ Turning an account into a treasury protects it on Hyperliquid only. On HyperEVM 
 </Accordion>
 <Accordion title="An approved API wallet acts without the signers">
 An API wallet can trade with everything the treasury holds and move it into vaults. It cannot send funds to another account or withdraw them. Approve one only for a bot you trust. See [API wallets](/docs/multisig/actions/api-wallets).
+</Accordion>
+<Accordion title="A trading key lives in this browser until it goes to Ashdex">
+Enable trading makes an API wallet's key in your browser, for you to trade for the treasury in Ashdex. It stays here while your co-signers approve it, goes to Ashdex in a link once they have, and is deleted from here a day later. That link carries the key: whoever has it can trade for the treasury until the key expires or is removed. Clearing this site's data before then loses the key. See [API wallets](/docs/multisig/actions/api-wallets).
 </Accordion>
 <Accordion title="The faucet miner's wallets live in this browser">
 The faucet miner creates wallets and keeps their keys in this browser's storage. If you clear the browser's data while one still holds money, that money is lost. Recover it first: see [getting funds back](/docs/faucet/manual-and-recovery).
