@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { NO_CONTACT } from "#/lib/noContact";
 import { pageHead } from "#/lib/pages";
+import { SITE_HOST } from "#/lib/site";
 import { SOCIAL } from "#/lib/social";
 
 export const Route = createFileRoute("/privacy")({
@@ -9,7 +11,8 @@ export const Route = createFileRoute("/privacy")({
 });
 
 const UPDATED = "2026-12-01";
-const REPO = SOCIAL.github;
+/** The code, for "Running your own" and for questions; none in a no-contact build. */
+const REPO = SOCIAL?.github ?? null;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
 	return (
@@ -37,9 +40,8 @@ function PrivacyPage() {
 						Privacy Policy
 					</h1>
 					<p className="text-sm text-muted-foreground">
-						Last updated <time dateTime={UPDATED}>{UPDATED}</time>. hl-tools is
-						an independent open-source project and is not affiliated with
-						Hyperliquid.
+						Last updated <time dateTime={UPDATED}>{UPDATED}</time>
+						{`. hl-tools is an independent${NO_CONTACT ? "" : " open-source"} project and is not affiliated with Hyperliquid.`}
 					</p>
 				</header>
 
@@ -85,8 +87,9 @@ function PrivacyPage() {
 						trading key made with Enable trading (until a day after it is handed
 						to Ashdex), and, in the faucet miner, the wallets it generated. They
 						never leave the browser unless you export or share them; a trading
-						key leaves it only in the link that opens Ashdex, after "#", the part
-						of a link a browser does not send to any website. Clearing the site's data removes them.
+						key leaves it only in the link that opens Ashdex, after "#", the
+						part of a link a browser does not send to any website. Clearing the
+						site's data removes them.
 					</p>
 					<p>
 						Connecting a wallet uses the wallet's own software. The Multisig
@@ -102,18 +105,7 @@ function PrivacyPage() {
 						font, a stylesheet or a script from another host.
 					</p>
 					<p>
-						A vault deposit or withdrawal in the Multisig section is signed
-						while your wallet is on a network added for that one purpose (the
-						page asks before it is added). While the wallet is on it, the wallet
-						itself asks that network's link what it asks of any network: which
-						chain it is, the latest block, and the balance of your address
-						there. This site serves that link itself (hltools.tech/rpc/1337), so
-						our host sees your IP address and the wallet address asked about, as
-						any network's endpoint does. The site keeps none of it; the hosting
-						provider's access log records the request's path and IP address, not
-						what was asked. The link answers with fixed values and refuses every
-						transaction; nothing is ever sent on that network, and the wallet
-						goes back to its own once it has signed.
+						{`A vault deposit or withdrawal in the Multisig section is signed while your wallet is on a network added for that one purpose (the page asks before it is added). While the wallet is on it, the wallet itself asks that network's link what it asks of any network: which chain it is, the latest block, and the balance of your address there. This site serves that link itself (${SITE_HOST}/rpc/1337), so our host sees your IP address and the wallet address asked about, as any network's endpoint does. The site keeps none of it; the hosting provider's access log records the request's path and IP address, not what was asked. The link answers with fixed values and refuses every transaction; nothing is ever sent on that network, and the wallet goes back to its own once it has signed.`}
 					</p>
 				</Section>
 
@@ -252,53 +244,53 @@ function PrivacyPage() {
 						and keeps its own access logs for a limited time.
 					</p>
 					<p>
-						Proposals, signatures and the history of a treasury are kept until
-						they are deleted. A few records are removed by themselves: a request
-						to add or re-check a treasury a week after it was answered, a
-						transaction your browser pointed the server to 30 days after the
-						server checked it (that the proposal was carried out stays on
-						record), an older "marked as read" point 30 days after a newer one
-						replaced it, and the record of who changed a nickname after a year.
-						You can export a proposal or a treasury's history as a file at any
-						time. To have your data removed, open an issue at the address below
-						from an account you can link to your wallet address, or ask a
-						co-signer to; we will ask you to prove control of the address with a
-						signature.
+						{`Proposals, signatures and the history of a treasury are kept until they are deleted. A few records are removed by themselves: a request to add or re-check a treasury a week after it was answered, a transaction your browser pointed the server to 30 days after the server checked it (that the proposal was carried out stays on record), an older "marked as read" point 30 days after a newer one replaced it, and the record of who changed a nickname after a year. You can export a proposal or a treasury's history as a file at any time.${NO_CONTACT ? "" : " To have your data removed, open an issue at the address below from an account you can link to your wallet address, or ask a co-signer to; we will ask you to prove control of the address with a signature."}`}
 					</p>
 				</Section>
 
-				<Section title="Running your own">
-					<p>
-						The code is open (AGPL-3.0; the protocol core is MIT). A team that
-						wants to keep its proposals to itself can run its own server, or use
-						links and files only. See the{" "}
-						<a
-							href={REPO}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="text-foreground underline underline-offset-2"
-						>
-							repository
-						</a>
-						.
-					</p>
-				</Section>
+				{/* the code and its licence lead to its repository: not in a no-contact build */}
+				{!NO_CONTACT && REPO && (
+					<Section title="Running your own">
+						<p>
+							The code is open (AGPL-3.0; the protocol core is MIT). A team that
+							wants to keep its proposals to itself can run its own server, or
+							use links and files only. See the{" "}
+							<a
+								href={REPO}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="text-foreground underline underline-offset-2"
+							>
+								repository
+							</a>
+							.
+						</p>
+					</Section>
+				)}
 
-				<Section title="Changes and contact">
-					<p>
-						If this policy changes, the date at the top changes with it, and a
-						material change is announced on the sign-in screen before it takes
-						effect. Questions and requests:{" "}
-						<a
-							href={`${REPO}/issues`}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="text-foreground underline underline-offset-2"
-						>
-							{REPO.replace("https://", "")}/issues
-						</a>
-						.
-					</p>
+				<Section title={NO_CONTACT ? "Changes" : "Changes and contact"}>
+					{NO_CONTACT || !REPO ? (
+						<p>
+							If this policy changes, the date at the top changes with it, and a
+							material change is announced on the sign-in screen before it takes
+							effect.
+						</p>
+					) : (
+						<p>
+							If this policy changes, the date at the top changes with it, and a
+							material change is announced on the sign-in screen before it takes
+							effect. Questions and requests:{" "}
+							<a
+								href={`${REPO}/issues`}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="text-foreground underline underline-offset-2"
+							>
+								{REPO.replace("https://", "")}/issues
+							</a>
+							.
+						</p>
+					)}
 					<p>
 						<Link
 							to="/"

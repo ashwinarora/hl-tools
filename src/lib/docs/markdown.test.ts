@@ -20,8 +20,9 @@ import { unified } from "unified";
 import { VFile } from "vfile";
 import { describe, expect, it } from "vitest";
 import { MARKS } from "#/components/docs/marks";
+import { buildMode } from "#/lib/noContactBuild";
 import { isPromptKind } from "./prompts";
-import { remarkDocs } from "./remark";
+import { type DocsOptions, remarkDocs } from "./remark";
 import { isTableId, TABLES } from "./tables";
 
 const ROOT = new URL("../../../", import.meta.url).pathname;
@@ -44,13 +45,26 @@ const PAGES = files(CONTENT).map((path) => {
 	return { file: relative(CONTENT, path), body };
 });
 
+/** The remark step's options, as vite.config.ts gives them for this environment. */
+function optionsFor(env: Record<string, string | undefined>): DocsOptions {
+	const mode = buildMode(env);
+	return {
+		origin: mode.siteOrigin,
+		ashdexOrigin: mode.ashdexOrigin,
+		noContact: mode.noContact,
+	};
+}
+
 /** A page's Markdown copy, as the build writes it. */
-async function markdownOf(body: string): Promise<string> {
+async function markdownOf(
+	body: string,
+	options: DocsOptions = optionsFor(process.env),
+): Promise<string> {
 	const processor = unified()
 		.use(remarkParse)
 		.use(remarkMdx)
 		.use(remarkGfm)
-		.use(remarkDocs)
+		.use(remarkDocs, options)
 		.use(remarkLLMs, { headingIds: false, _data: true });
 	const file = new VFile({ value: body });
 	await processor.run(processor.parse(file), file);
@@ -155,6 +169,50 @@ describe("marks on pictures", () => {
 				expect(x + w, `${src}: ${label}`).toBeLessThanOrEqual(size.width);
 				expect(y + h, `${src}: ${label}`).toBeLessThanOrEqual(size.height);
 			}
+		}
+	});
+});
+
+describe("No-contact mode in the docs", () => {
+	const NORMAL = optionsFor({});
+	const NO_CONTACT = optionsFor({ NO_CONTACT: "true" });
+	const body = [
+		"## Who",
+		"",
+		"- **One person**, alone.",
+		"- <ContactOnly />**Open source.** On [GitHub](https://github.com/example/x).",
+		"- **The rest.** Stays.",
+		"",
+		"<ContactOnly />Write to us.",
+		"",
+		"Trade in [Ashdex](https://ashdex.app).",
+		"",
+	].join("\n");
+
+	it("drops only the mark in a normal build", async () => {
+		const md = await markdownOf(body, NORMAL);
+		expect(md).toContain(
+			"- **One person**, alone.\n- **Open source.** On [GitHub](https://github.com/example/x).\n- **The rest.** Stays.",
+		);
+		expect(md).toContain("\nWrite to us.");
+		expect(md).not.toContain("ContactOnly");
+		expect(md).toContain("[Ashdex](https://ashdex.app)");
+	});
+
+	it("drops the marked list item and paragraph in a no-contact build", async () => {
+		const md = await markdownOf(body, NO_CONTACT);
+		expect(md).toContain("- **One person**, alone.\n- **The rest.** Stays.");
+		expect(md).not.toMatch(/Open source|github|Write to us|ContactOnly/i);
+		expect(md).toContain("[Ashdex](https://showcase.ashdex.app)");
+		expect(md).not.toMatch(/(?<!showcase\.)ashdex\.app/);
+	});
+
+	it("leaves no link to the code or to Ashdex's normal site in any copy", async () => {
+		for (const p of PAGES) {
+			const md = await markdownOf(p.body, NO_CONTACT);
+			expect(md, p.file).not.toMatch(
+				/github\.com\/ashwin|(?<!showcase\.)(?<![a-z0-9-])(?:hltools\.tech|ashdex\.app)|Open source/i,
+			);
 		}
 	});
 });

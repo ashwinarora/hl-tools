@@ -11,6 +11,7 @@ import {
 	type Prompt,
 	type PromptKind,
 } from "#/lib/docs/prompts";
+import { SITE_HOST } from "#/lib/site";
 
 function Dot({ n }: { n: number }) {
 	return (
@@ -85,7 +86,7 @@ export function WalletPrompt({
 									Signature request
 								</span>
 								<span className="text-[11px] text-fd-muted-foreground">
-									hltools.tech
+									{SITE_HOST}
 								</span>
 							</span>
 						</div>

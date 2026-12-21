@@ -15,6 +15,7 @@ import {
 import type { ReactNode } from "react";
 import { LINKS, MULTISIG } from "#/components/home/facts";
 import { TEAL_TEXT } from "#/components/home/mocks/sample";
+import { NO_CONTACT } from "#/lib/noContact";
 import { cn } from "#/lib/utils";
 import { useNetwork } from "#/store/networkStore";
 import { FAUCET_BAND, MULTISIG_BAND, MULTISIG_TILE } from "./copy";
@@ -210,7 +211,7 @@ function MultisigBand({ wrap }: { wrap: string }) {
 								{w.title}
 							</span>
 							<span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
-								{w.title === "Open source" ? (
+								{!NO_CONTACT && LINKS.repo && w.title === "Open source" ? (
 									<>
 										{w.body}{" "}
 										<a

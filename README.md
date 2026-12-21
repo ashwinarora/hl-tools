@@ -134,6 +134,14 @@ Dev-only helpers: `?devtools=1` shows the TanStack devtools, and `/faucet-miner?
 
 `bun run build`, then `bun run start` (a Node server; `PORT` sets the port), as the host runs it. (`bun --bun run build` makes a server for Bun instead: start it with `bun .output/server/index.mjs`.) Every response carries the site's security headers ([`src/lib/securityHeaders.ts`](src/lib/securityHeaders.ts), set in [`src/start.ts`](src/start.ts)): in production a Content-Security-Policy lets only the site's own scripts run, plus the inline ones the server writes with that response's nonce. Check a change against a production build: the development server sends no policy.
 
+### No-contact mode
+
+The same code also builds a showcase deployment with `NO_CONTACT=true`: nothing it serves leads to the owner (no GitHub, Discord or X link, no "Open source", "View the source on GitHub" or "Report a problem", no link to the normal domains of his sites, no way to write to him), every page and response says `noindex` (robots meta and `X-Robots-Tag`), `robots.txt` names no sitemap and the share picture is left out. Unset, or any other value, builds the normal site unchanged.
+
+[`src/lib/noContactBuild.ts`](src/lib/noContactBuild.ts) works the mode out at build time for `vite.config.ts`. The site's origin is `https://showcase.hltools.tech` (`NO_CONTACT_SITE_ORIGIN` overrides it, for a local check), and whatever the environment holds, the build takes `VITE_ASHDEX_URL=https://showcase.ashdex.app`, no testnet Ashdex, no relay (`VITE_SUPABASE_*` empty) and `VITE_CHAIN_1337_RPC_URL=<origin>/rpc/1337`. The app reads the flag from [`src/lib/noContact.ts`](src/lib/noContact.ts) only; a docs page marks a paragraph or list item as the normal site's only with `<ContactOnly />` (`src/lib/docs/remark.ts`).
+
+`bun run check:no-contact` builds in that mode (with a normal service's settings copied in, to prove they are ignored), starts the built server on a port in 4811-4819 and fails on any contact detail in `.output/public`, in `.output/server` or in the bodies and headers of the routes it lists, and on any page or response that does not say noindex. Add every new route to `REQUESTS` in [`scripts/check-no-contact.mjs`](scripts/check-no-contact.mjs).
+
 ## Contributing fixtures
 
 Every bug found in a browser should become a fixture, so the core never regresses on it. Fixtures live in [`packages/hl-core/fixtures/`](packages/hl-core/fixtures). Most are data-only, and a new case is picked up by the existing tests.

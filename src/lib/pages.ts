@@ -9,7 +9,8 @@
  * The wording is held to the home page's rules (`pages.test.ts`).
  */
 import { SITE } from "#/components/home/facts";
-import { SHARE, SITE_ORIGIN, shareMeta } from "./site";
+import { NO_CONTACT } from "./noContact";
+import { NO_CONTACT_ROBOTS, SHARE, SITE_ORIGIN, shareMeta } from "./site";
 import { SOCIAL } from "./social";
 
 export interface PageSeo {
@@ -22,8 +23,7 @@ export const PAGES = {
 	"/multisig": {
 		title:
 			"Hyperliquid Multisig: create a treasury, propose, sign and send — hl-tools",
-		description:
-			"Run a multisig treasury on Hyperliquid with your own wallets: create one from your account, propose sends, staking and vault moves, sign and send. Open source.",
+		description: `Run a multisig treasury on Hyperliquid with your own wallets: create one from your account, propose sends, staking and vault moves, sign and send.${NO_CONTACT ? "" : " Open source."}`,
 	},
 	"/tools/assets": {
 		title: "Asset Resolver for Hyperliquid — hl-tools",
@@ -86,8 +86,13 @@ export function canonicalUrl(path: PagePath): string {
 
 /** Keeps a page out of search; its links are still followed. */
 export const NOINDEX = { name: "robots", content: "noindex, follow" } as const;
-/** Undoes a layout's `NOINDEX` for an entry page under it. */
-export const INDEX = { name: "robots", content: "index, follow" } as const;
+/**
+ * Undoes a layout's `NOINDEX` for an entry page under it. In a no-contact
+ * build no page is indexed, entry pages included.
+ */
+export const INDEX = NO_CONTACT
+	? NO_CONTACT_ROBOTS
+	: ({ name: "robots", content: "index, follow" } as const);
 
 /**
  * A leaf route's head: title, description, share tags and canonical link.
@@ -131,13 +136,18 @@ export function siteJsonLd() {
 				applicationCategory: "FinanceApplication",
 				operatingSystem: "Web",
 				url,
-				author: {
-					"@type": "Person",
-					name: "Ashwin Arora",
-					url: "https://github.com/ashwinarora",
-				},
-				license: "https://www.gnu.org/licenses/agpl-3.0.html",
-				sameAs: [SOCIAL.github, SOCIAL.x],
+				// who made it and where its code is: not in a no-contact build
+				...(NO_CONTACT || !SOCIAL
+					? {}
+					: {
+							author: {
+								"@type": "Person",
+								name: "Ashwin Arora",
+								url: "https://github.com/ashwinarora",
+							},
+							license: "https://www.gnu.org/licenses/agpl-3.0.html",
+							sameAs: [SOCIAL.github, SOCIAL.x],
+						}),
 			},
 		],
 	};

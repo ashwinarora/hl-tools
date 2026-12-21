@@ -73,13 +73,15 @@ export function contentSecurityPolicy(
 
 /**
  * Every response's headers. `csp` is false in development, where Vite's own
- * inline scripts and hot reload need what the policy forbids.
+ * inline scripts and hot reload need what the policy forbids. `noindex` (a
+ * no-contact build) keeps every response out of search.
  */
 export function securityHeaders(opts: {
 	nonce: string;
 	csp: boolean;
 	html: boolean;
 	origins?: readonly string[];
+	noindex?: boolean;
 }): Record<string, string> {
 	return {
 		...(opts.csp
@@ -98,5 +100,6 @@ export function securityHeaders(opts: {
 			"camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 		// a page carries its own nonce: never kept by a shared cache, always asked again
 		...(opts.html ? { "cache-control": "private, no-cache" } : {}),
+		...(opts.noindex ? { "x-robots-tag": "noindex, nofollow" } : {}),
 	};
 }

@@ -1,4 +1,5 @@
 import { createMiddleware, createStart } from "@tanstack/react-start";
+import { NO_CONTACT } from "./lib/noContact";
 import {
 	configuredOrigins,
 	makeNonce,
@@ -29,6 +30,7 @@ const secured = createMiddleware().server(async ({ next }) => {
 			csp: import.meta.env.PROD,
 			html,
 			origins: ORIGINS,
+			noindex: NO_CONTACT,
 		}),
 	))
 		headers.set(name, value);

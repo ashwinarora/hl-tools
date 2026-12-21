@@ -1,12 +1,14 @@
 /**
  * The row under a page's title: copy the page as Markdown, and a menu to view
  * that Markdown, hand it to an AI assistant, see the page's source or report
- * a problem. Nothing is sent anywhere until the reader picks an entry.
+ * a problem (those two not in a no-contact build). Nothing is sent anywhere
+ * until the reader picks an entry.
  */
 import { MarkdownCopyButton } from "fumadocs-ui/layouts/docs/page";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { Popover } from "radix-ui";
 import { absoluteUrl, reportUrl, sourceUrl } from "#/lib/docs/shared";
+import { NO_CONTACT } from "#/lib/noContact";
 
 interface Props {
 	readonly title: string;
@@ -33,12 +35,21 @@ export function PageActions({ title, url, markdownUrl, path }: Props) {
 			href: `https://claude.ai/new?${new URLSearchParams({ q: prompt })}`,
 			external: true,
 		},
-		{
-			label: "View the source on GitHub",
-			href: sourceUrl(path),
-			external: true,
-		},
-		{ label: "Report a problem", href: reportUrl(title, url), external: true },
+		// both lead to the code's repository: not in a no-contact build
+		...(NO_CONTACT
+			? []
+			: [
+					{
+						label: "View the source on GitHub",
+						href: sourceUrl(path) ?? "",
+						external: true,
+					},
+					{
+						label: "Report a problem",
+						href: reportUrl(title, url) ?? "",
+						external: true,
+					},
+				]),
 	];
 
 	return (

@@ -3,11 +3,15 @@
  * 2026-10-20: inclusive (not only teams that build), selling as well as
  * reassuring, and no more detail than a visitor needs to decide.
  * `copy.test.ts` holds each one to the Multisig's forbidden claims and words.
+ * "Open source" points at the code: a no-contact build leaves it out
+ * (`src/lib/noContact.ts`).
  */
+
+import { NO_CONTACT } from "#/lib/noContact";
 
 export const HERO = {
 	title: "Manage, test and build on Hyperliquid.",
-	sub: "A multisig treasury manager, a faucet for testnet USDC and developer tools for Hyperliquid. Open source.",
+	sub: `A multisig treasury manager, a faucet for testnet USDC and developer tools for Hyperliquid.${NO_CONTACT ? "" : " Open source."}`,
 } as const;
 
 export const MULTISIG_TILE = {
@@ -18,7 +22,7 @@ export const MULTISIG_TILE = {
 	points: [
 		"Keys stay in your wallets",
 		"Every signature verified",
-		"Open source",
+		...(NO_CONTACT ? [] : ["Open source"]),
 	],
 	create: "Create a new treasury",
 	add: "Add an existing one",
@@ -104,10 +108,14 @@ export const MULTISIG_BAND = {
 			title: "No account needed",
 			body: "Sign in with your wallet to work live, or pass a proposal on as a link or a file.",
 		},
-		{
-			title: "Open source",
-			body: "Every line is public. Read it, run it yourself, or check it before you trust it with money.",
-		},
+		...(NO_CONTACT
+			? []
+			: [
+					{
+						title: "Open source",
+						body: "Every line is public. Read it, run it yourself, or check it before you trust it with money.",
+					},
+				]),
 	],
 } as const;
 

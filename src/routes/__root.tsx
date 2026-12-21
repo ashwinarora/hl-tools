@@ -13,7 +13,8 @@ import Header from "../components/Header";
 import NotFound from "../components/NotFound";
 import { THEME_COLORS } from "../components/ThemeToggle";
 import { Toaster } from "../components/ui/sonner";
-import { SHARE, shareMeta } from "../lib/site";
+import { NO_CONTACT } from "../lib/noContact";
+import { NO_CONTACT_ROBOTS, SHARE, shareMeta } from "../lib/site";
 import { NETWORK_INIT_SCRIPT, useNetworkStore } from "../store/networkStore";
 
 // TanStack devtools are opt-in during development (`?devtools=1` or
@@ -53,6 +54,8 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 			},
 			// what a shared link shows; a page may name its own title and path
 			...shareMeta(),
+			// a no-contact build keeps every page out of search
+			...(NO_CONTACT ? [NO_CONTACT_ROBOTS] : []),
 		],
 		links: [
 			{
