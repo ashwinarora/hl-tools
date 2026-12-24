@@ -5,8 +5,19 @@
  * is served at `/<key>.txt` to prove the site sent the list. Nothing in the
  * site itself contacts IndexNow.
  */
-import { canonicalUrl, PAGES, type PagePath } from "#/lib/pages";
-import { SITE_ORIGIN } from "#/lib/site";
+import { buildMode } from "#/lib/noContactBuild";
+import type { PagePath } from "#/lib/pages";
+
+// A Vite build defines these two; Bun runs this file without Vite, so set them
+// before loading the modules that read them. Always the normal site: the
+// no-contact one is noindex.
+const mode = buildMode({});
+Object.assign(globalThis, {
+	__NO_CONTACT__: mode.noContact,
+	__SITE_ORIGIN__: mode.siteOrigin,
+});
+const { canonicalUrl, PAGES } = await import("#/lib/pages");
+const { SITE_ORIGIN } = await import("#/lib/site");
 
 const KEY = "a19223903f963874ef395b7633684e0f";
 
