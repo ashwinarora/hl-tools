@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HELP_JARGON } from "#/components/multisig/model/help";
 import { FORBIDDEN_CLAIMS } from "#/components/multisig/model/relay/copy";
+import { NO_CONTACT } from "./noContact";
 import {
 	canonicalUrl,
 	PAGES,
@@ -85,12 +86,12 @@ describe("pageHead", () => {
 		}
 	});
 
-	it("lets the page be indexed and shares the same title and address", () => {
+	it("lets the page be indexed (none in a no-contact build) and shares the same title and address", () => {
 		const head = pageHead("/multisig");
 		expect(head.meta).toContainEqual({ title: PAGES["/multisig"].title });
 		expect(head.meta).toContainEqual({
 			name: "robots",
-			content: "index, follow",
+			content: NO_CONTACT ? "noindex, nofollow" : "index, follow",
 		});
 		expect(head.meta).toContainEqual({
 			property: "og:url",

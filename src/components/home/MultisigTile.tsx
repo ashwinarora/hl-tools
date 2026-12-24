@@ -3,6 +3,7 @@ import { ArrowRight, Check, FileSignature, Plus } from "lucide-react";
 import { LINKS } from "#/components/home/facts";
 import { TreasuryMock } from "#/components/home/mocks/TreasuryMock";
 import { useReturning } from "#/components/home/useReturning";
+import { SITE_HOST } from "#/lib/site";
 import { cn } from "#/lib/utils";
 import { useNetwork } from "#/store/networkStore";
 import { MULTISIG_TILE } from "./copy";
@@ -98,7 +99,7 @@ export function MultisigTile({ className }: { className?: string }) {
 							<span className="size-2.5 rounded-full bg-border-strong" />
 						</span>
 						<span className="ml-2 truncate rounded-md bg-background px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground">
-							hltools.tech/multisig
+							{`${SITE_HOST}/multisig`}
 						</span>
 					</div>
 					<TreasuryMock pending={false} />

@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { buildMode } from "./noContactBuild";
+import { SITE_ORIGIN } from "./site";
 
 const read = (path: string) =>
 	readFileSync(new URL(path, import.meta.url), "utf8");
@@ -24,11 +26,15 @@ describe("what every page loads", () => {
 
 	it("names only its own origin in what a shared link shows", () => {
 		// a link preview needs absolute URLs; crawlers read them, a visitor's
-		// browser fetches nothing because of them, and the host is the site's
+		// browser fetches nothing because of them, and the host is the site's:
+		// set at build time, the normal site's or the no-contact deployment's
 		const site = read("./site.ts");
-		expect(site.match(/https?:\/\/[^"'`\s)]+/g)).toEqual([
-			"https://hltools.tech",
-		]);
+		expect(site.match(/https?:\/\/[^"'`\s)]+/g) ?? []).toEqual([]);
+		expect(SITE_ORIGIN).toBe(buildMode(process.env).siteOrigin);
+		expect(buildMode({}).siteOrigin).toBe("https://hltools.tech");
+		expect(buildMode({ NO_CONTACT: "true" }).siteOrigin).toBe(
+			"https://fiverr.hltools.tech",
+		);
 	});
 
 	it("takes its fonts and styles from the bundle", () => {

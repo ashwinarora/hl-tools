@@ -9,6 +9,14 @@
  * - The docs' components get a readable Markdown form for "Copy page", the
  *   `.md` pages and `llms.txt` (otherwise their JSX would be copied as is).
  *
+ * - `<ContactOnly />` marks the list item or paragraph it opens as the normal
+ *   site's only (it leads to the owner: the code's repository, say). A
+ *   no-contact build leaves that block out of the page and its Markdown copy;
+ *   a normal build drops the mark alone, so its page is as if it were never
+ *   written.
+ * - A link to Ashdex's normal site goes to the Ashdex this build names
+ *   (`src/lib/noContactBuild.ts`).
+ *
  * Fumadocs builds the Markdown copy from the page's source text, so changing
  * the tree alone does not reach it: each component's Markdown is set with
  * `replaceSource`.
@@ -28,8 +36,18 @@ import {
 } from "./ruleSources.ts";
 import { isTableId, provenance, type RuleTableData, TABLES } from "./tables.ts";
 
-/** The site's address, for links in the Markdown copy (read outside the site). */
-const ORIGIN = "https://hltools.tech";
+/** What the step needs to know about the build (`vite.config.ts` passes it). */
+export interface DocsOptions {
+	/** The site's address, for links in the Markdown copy (read outside the site). */
+	readonly origin: string;
+	/** Ashdex's origin in this build, for the docs' links to Ashdex. */
+	readonly ashdexOrigin: string;
+	/** A no-contact build: `<ContactOnly />` blocks are left out. */
+	readonly noContact: boolean;
+}
+
+/** Ashdex's normal site as a page writes it; rewritten to `ashdexOrigin`. */
+const ASHDEX_AS_WRITTEN = "https://ashdex.app";
 
 interface Point {
 	offset?: number;
@@ -70,11 +88,11 @@ function quoted(text: string): string {
 		.join("\n");
 }
 
-function absolute(href: string): string {
-	return href.startsWith("/") ? `${ORIGIN}${href}` : href;
+function absolute(href: string, o: DocsOptions): string {
+	return href.startsWith("/") ? `${o.origin}${href}` : href;
 }
 
-function markdownFor(node: Node, file: VFile): void {
+function markdownFor(node: Node, file: VFile, o: DocsOptions): void {
 	const at = node as unknown as Replaceable;
 	switch (node.name) {
 		case "Callout": {
@@ -105,7 +123,7 @@ function markdownFor(node: Node, file: VFile): void {
 			const href = attr(node, "href");
 			replaceSource(file, at, (s) => {
 				const body = s.inner(at).trim();
-				const head = href ? `[${title}](${absolute(href)})` : title;
+				const head = href ? `[${title}](${absolute(href, o)})` : title;
 				return `- ${head}${body ? `: ${body}` : ""}`;
 			});
 			return;
@@ -115,7 +133,7 @@ function markdownFor(node: Node, file: VFile): void {
 			replaceSource(
 				file,
 				at,
-				(s) => `[${s.inner(at).trim() || "Try it"}](${absolute(to)})`,
+				(s) => `[${s.inner(at).trim() || "Try it"}](${absolute(to, o)})`,
 			);
 			return;
 		}
@@ -129,7 +147,7 @@ function markdownFor(node: Node, file: VFile): void {
 		case "Shot": {
 			const src = attr(node, "src") ?? "";
 			const marks = marksOf(src).map((m, i) => `${i + 1}. ${m.label}`);
-			const picture = `![${attr(node, "alt") ?? ""}](${absolute(src)})`;
+			const picture = `![${attr(node, "alt") ?? ""}](${absolute(src, o)})`;
 			replaceSource(
 				file,
 				at,
@@ -210,12 +228,12 @@ function tableNodes(table: RuleTableData): Node[] {
 	];
 }
 
-function tableMarkdown(table: RuleTableData): string {
-	return `${markdownTable([table.head, ...table.rows].map((r) => [...r]))}\n\n*From ${provenance(table)}. [Where the rules come from](${ORIGIN}${RULE_SOURCES_PATH})*`;
+function tableMarkdown(table: RuleTableData, o: DocsOptions): string {
+	return `${markdownTable([table.head, ...table.rows].map((r) => [...r]))}\n\n*From ${provenance(table)}. [Where the rules come from](${o.origin}${RULE_SOURCES_PATH})*`;
 }
 
 /** Replaces each `<Fact>` in `parent` with its text; the rest get their Markdown. */
-function walk(parent: Node, file: VFile): void {
+function walk(parent: Node, file: VFile, o: DocsOptions): void {
 	const children = parent.children;
 	if (!children) return;
 	for (let i = 0; i < children.length; i++) {
@@ -250,7 +268,7 @@ function walk(parent: Node, file: VFile): void {
 			replaceSource(
 				file,
 				node as unknown as Replaceable,
-				tableMarkdown(TABLES[id]),
+				tableMarkdown(TABLES[id], o),
 			);
 			const nodes = tableNodes(TABLES[id]);
 			children.splice(i, 1, ...nodes);
@@ -261,7 +279,7 @@ function walk(parent: Node, file: VFile): void {
 			replaceSource(
 				file,
 				node as unknown as Replaceable,
-				ruleSourcesMarkdown(`${ORIGIN}${RULE_SOURCES_PATH}`),
+				ruleSourcesMarkdown(`${o.origin}${RULE_SOURCES_PATH}`),
 			);
 			const nodes = ruleSourceNodes() as Node[];
 			children.splice(i, 1, ...nodes);
@@ -277,19 +295,112 @@ function walk(parent: Node, file: VFile): void {
 			replaceSource(file, node as unknown as Replaceable, "");
 			continue;
 		}
-		if (isJsx(node)) markdownFor(node, file);
+		if (isJsx(node)) markdownFor(node, file, o);
+		// a link to Ashdex goes to the Ashdex of this build
+		if (node.type === "link" && node.url && isAshdexAsWritten(node.url)) {
+			const url = o.ashdexOrigin + node.url.slice(ASHDEX_AS_WRITTEN.length);
+			if (url !== node.url) {
+				node.url = url;
+				const at = node as unknown as Replaceable;
+				replaceSource(file, at, (s) => `[${s.inner(at)}](${url})`);
+			}
+		}
 		// a link inside the site reads as a full address once copied elsewhere
 		if (node.type === "link" && node.url?.startsWith("/")) {
 			const url = node.url;
 			const at = node as unknown as Replaceable;
-			replaceSource(file, at, (s) => `[${s.inner(at)}](${absolute(url)})`);
+			replaceSource(file, at, (s) => `[${s.inner(at)}](${absolute(url, o)})`);
 		}
-		walk(node, file);
+		walk(node, file, o);
 	}
 }
 
-export function remarkDocs() {
+function isAshdexAsWritten(url: string): boolean {
+	return url === ASHDEX_AS_WRITTEN || url.startsWith(`${ASHDEX_AS_WRITTEN}/`);
+}
+
+function isContactMark(node: Node): boolean {
+	return isJsx(node) && node.name === "ContactOnly";
+}
+
+/** Every `<ContactOnly />` mark, with the nodes it sits in (the root first). */
+function contactMarks(
+	parent: Node,
+	ancestors: readonly Node[] = [],
+): { mark: Node; chain: Node[] }[] {
+	const chain = [...ancestors, parent];
+	return (parent.children ?? []).flatMap((node) =>
+		isContactMark(node) ? [{ mark: node, chain }] : contactMarks(node, chain),
+	);
+}
+
+/**
+ * Takes out every `<ContactOnly />`: the mark alone in a normal build, the
+ * block it opens in a no-contact one (its list item, or else its paragraph),
+ * with its line in the Markdown copy.
+ */
+function contactOnly(tree: Node, file: VFile, noContact: boolean): void {
+	const source = String(file);
+	for (const { mark, chain } of contactMarks(tree)) {
+		if (!noContact) {
+			replaceSource(file, mark as unknown as Replaceable, "");
+			const siblings = chain[chain.length - 1].children ?? [];
+			siblings.splice(siblings.indexOf(mark), 1);
+			continue;
+		}
+		let at = chain.length - 1;
+		while (at >= 0 && chain[at].type !== "paragraph") at--;
+		const item = at > 0 && chain[at - 1].type === "listItem" ? at - 1 : at;
+		if (item < 1) {
+			file.fail(
+				"<ContactOnly /> must sit in a paragraph or a list item",
+				mark as never,
+			);
+		}
+		const block = chain[item];
+		const siblings = chain[item - 1].children ?? [];
+		const index = siblings.indexOf(block);
+		if (index < 0) continue; // taken out already, by another mark in it
+		siblings.splice(index, 1);
+		// the block's line goes with it, so the copy has no empty line in its place
+		const start = block.position?.start.offset;
+		let end = block.position?.end.offset;
+		if (start === undefined || end === undefined) continue;
+		if (source[end] === "\n") end += 1;
+		replaceSource(
+			file,
+			{
+				type: block.type,
+				position: { start: { offset: start }, end: { offset: end } },
+			} as unknown as Replaceable,
+			"",
+		);
+	}
+}
+
+/** Keywords that point at the code; a no-contact build's pages do not carry them. */
+const CONTACT_KEYWORDS = /^(open source|agpl)$/i;
+
+/**
+ * A page's frontmatter as this build serves it: in a no-contact build, without
+ * the search keywords that point at the code. For fumadocs-mdx's `doc.frontmatter` hook.
+ */
+export function docsFrontmatter(
+	data: Record<string, unknown>,
+	options: Pick<DocsOptions, "noContact">,
+): Record<string, unknown> {
+	if (!options.noContact || !Array.isArray(data.keywords)) return data;
+	return {
+		...data,
+		keywords: data.keywords.filter(
+			(k) => !(typeof k === "string" && CONTACT_KEYWORDS.test(k.trim())),
+		),
+	};
+}
+
+export function remarkDocs(options: DocsOptions) {
 	return (tree: unknown, file: VFile) => {
-		walk(tree as Node, file);
+		contactOnly(tree as Node, file, options.noContact);
+		walk(tree as Node, file, options);
 	};
 }

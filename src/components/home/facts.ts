@@ -5,6 +5,7 @@
  */
 
 import { RULE_SOURCES_SPLAT } from "#/lib/docs/ruleSources";
+import { NO_CONTACT } from "#/lib/noContact";
 import { SOCIAL } from "#/lib/social";
 
 /** Routes the home page links to, with the search they need. */
@@ -18,7 +19,8 @@ export const LINKS = {
 		to: "/docs/$",
 		params: { _splat: RULE_SOURCES_SPLAT },
 	},
-	repo: SOCIAL.github,
+	/** the code, on GitHub; none in a no-contact build */
+	repo: SOCIAL?.github ?? null,
 } as const;
 
 export const MULTISIG = {
@@ -45,6 +47,5 @@ export const MULTISIG = {
 export const SITE = {
 	title:
 		"hl-tools — Multisig for Hyperliquid, a testnet USDC faucet and developer tools",
-	description:
-		"The most seamless way to run a multisig on Hyperliquid: propose, sign and send with your own wallets. Plus a faucet for testnet USDC and read-only developer tools. Open source.",
+	description: `The most seamless way to run a multisig on Hyperliquid: propose, sign and send with your own wallets. Plus a faucet for testnet USDC and read-only developer tools.${NO_CONTACT ? "" : " Open source."}`,
 } as const;

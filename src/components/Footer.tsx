@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { NO_CONTACT } from "#/lib/noContact";
 import { SOCIAL } from "#/lib/social";
 import { cn } from "#/lib/utils";
 import { DiscordMark, GithubMark, MULTISIG_WRAP, XMark } from "./Header";
@@ -36,35 +37,37 @@ export default function Footer() {
 					<Link to="/privacy" className="hover:text-foreground">
 						Privacy
 					</Link>
-					<div className="-mx-2 flex items-center gap-1">
-						<a
-							href={SOCIAL.github}
-							target="_blank"
-							rel="noopener noreferrer"
-							className={ICON_LINK}
-							aria-label="GitHub repository"
-						>
-							<GithubMark className="size-4" />
-						</a>
-						<a
-							href={SOCIAL.discord}
-							target="_blank"
-							rel="noopener noreferrer"
-							className={ICON_LINK}
-							aria-label="Discord"
-						>
-							<DiscordMark className="size-4" />
-						</a>
-						<a
-							href={SOCIAL.x}
-							target="_blank"
-							rel="noopener noreferrer"
-							className={ICON_LINK}
-							aria-label="hl-tools on X"
-						>
-							<XMark className="size-3.5" />
-						</a>
-					</div>
+					{!NO_CONTACT && SOCIAL && (
+						<div className="-mx-2 flex items-center gap-1">
+							<a
+								href={SOCIAL.github}
+								target="_blank"
+								rel="noopener noreferrer"
+								className={ICON_LINK}
+								aria-label="GitHub repository"
+							>
+								<GithubMark className="size-4" />
+							</a>
+							<a
+								href={SOCIAL.discord}
+								target="_blank"
+								rel="noopener noreferrer"
+								className={ICON_LINK}
+								aria-label="Discord"
+							>
+								<DiscordMark className="size-4" />
+							</a>
+							<a
+								href={SOCIAL.x}
+								target="_blank"
+								rel="noopener noreferrer"
+								className={ICON_LINK}
+								aria-label="hl-tools on X"
+							>
+								<XMark className="size-3.5" />
+							</a>
+						</div>
+					)}
 					<p>&copy; {year} hl-tools</p>
 				</div>
 			</div>

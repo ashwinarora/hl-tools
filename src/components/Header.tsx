@@ -9,6 +9,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { NO_CONTACT } from "#/lib/noContact";
 import { SOCIAL } from "#/lib/social";
 import { TOOLS } from "#/lib/tools";
 import { cn } from "#/lib/utils";
@@ -169,33 +170,37 @@ export default function Header() {
 
 				<div className="ml-auto flex items-center gap-1.5">
 					<NetworkSwitch compact />
-					<a
-						href={SOCIAL.github}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:inline-flex"
-						aria-label="GitHub repository"
-					>
-						<GithubMark className="size-4" />
-					</a>
-					<a
-						href={SOCIAL.discord}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:inline-flex"
-						aria-label="Discord"
-					>
-						<DiscordMark className="size-4" />
-					</a>
-					<a
-						href={SOCIAL.x}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:inline-flex"
-						aria-label="hl-tools on X"
-					>
-						<XMark className="size-3.5" />
-					</a>
+					{!NO_CONTACT && SOCIAL && (
+						<>
+							<a
+								href={SOCIAL.github}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:inline-flex"
+								aria-label="GitHub repository"
+							>
+								<GithubMark className="size-4" />
+							</a>
+							<a
+								href={SOCIAL.discord}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:inline-flex"
+								aria-label="Discord"
+							>
+								<DiscordMark className="size-4" />
+							</a>
+							<a
+								href={SOCIAL.x}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground sm:inline-flex"
+								aria-label="hl-tools on X"
+							>
+								<XMark className="size-3.5" />
+							</a>
+						</>
+					)}
 					<ThemeToggle />
 					<button
 						type="button"
@@ -239,30 +244,34 @@ export default function Header() {
 					>
 						Docs
 					</Link>
-					<a
-						href={SOCIAL.github}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-surface-2"
-					>
-						<GithubMark className="size-4" /> GitHub
-					</a>
-					<a
-						href={SOCIAL.discord}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-surface-2"
-					>
-						<DiscordMark className="size-4" /> Discord
-					</a>
-					<a
-						href={SOCIAL.x}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-surface-2"
-					>
-						<XMark className="size-4" /> X
-					</a>
+					{!NO_CONTACT && SOCIAL && (
+						<>
+							<a
+								href={SOCIAL.github}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-surface-2"
+							>
+								<GithubMark className="size-4" /> GitHub
+							</a>
+							<a
+								href={SOCIAL.discord}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-surface-2"
+							>
+								<DiscordMark className="size-4" /> Discord
+							</a>
+							<a
+								href={SOCIAL.x}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-surface-2"
+							>
+								<XMark className="size-4" /> X
+							</a>
+						</>
+					)}
 				</div>
 			</div>
 		</header>
