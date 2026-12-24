@@ -4,7 +4,7 @@
  * itself reads the result through `src/lib/noContact.ts` and
  * `src/lib/site.ts`, never the environment. See README "No-contact mode".
  *
- * `NO_CONTACT=true` builds the showcase deployment: nothing it serves leads to
+ * `NO_CONTACT=true` builds the Fiverr deployment: nothing it serves leads to
  * the owner (no GitHub, Discord or X, no link to the normal domains of his
  * sites, no way to write to him), and every page says noindex. Unset, or any
  * other value, is the normal site, which must not change.
@@ -17,10 +17,10 @@
 export const NORMAL_SITE_ORIGIN = "https://hltools.tech";
 
 /** The no-contact deployment's address, unless `NO_CONTACT_SITE_ORIGIN` names another (a local check). */
-export const NO_CONTACT_SITE_ORIGIN = "https://showcase.hltools.tech";
+export const NO_CONTACT_SITE_ORIGIN = "https://fiverr.hltools.tech";
 
 /** Ashdex's no-contact site: the only Ashdex a no-contact build links to. */
-export const NO_CONTACT_ASHDEX_URL = "https://showcase.ashdex.app";
+export const NO_CONTACT_ASHDEX_URL = "https://fiverr.ashdex.app";
 
 /** Ashdex's normal site, as the docs link to it when a normal build names no other. */
 export const NORMAL_ASHDEX_URL = "https://ashdex.app";

@@ -92,7 +92,7 @@ if (!process.argv.includes("--no-build")) {
 }
 
 // The normal (not no-contact) domains of the owner's sites. Each one's no-contact site
-// is "showcase." in front of it, so each pattern excludes that prefix.
+// is "fiverr." in front of it, so each pattern excludes that prefix.
 const NORMAL_DOMAINS = [
 	"ashwinarora.com",
 	"ashdex.app",
@@ -163,7 +163,7 @@ const FORBIDDEN = [
 	...NORMAL_DOMAINS.map((domain) => ({
 		name: `normal domain ${domain}`,
 		pattern: new RegExp(
-			`(?<!showcase\\.)(?<![a-z0-9-])${escapeRegExp(domain)}(?![a-z0-9-])`,
+			`(?<!fiverr\\.)(?<![a-z0-9-])${escapeRegExp(domain)}(?![a-z0-9-])`,
 			"gi",
 		),
 		owner: true,

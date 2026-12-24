@@ -32,17 +32,17 @@ describe("the build mode", () => {
 		).toBe("https://trade.example");
 	});
 
-	it("forces the showcase sites and no relay in a no-contact build, whatever was copied", () => {
+	it("forces the Fiverr sites and no relay in a no-contact build, whatever was copied", () => {
 		const mode = buildMode({ ...COPIED, NO_CONTACT: "true" });
 		expect(mode.noContact).toBe(true);
-		expect(mode.siteOrigin).toBe("https://showcase.hltools.tech");
-		expect(mode.ashdexOrigin).toBe("https://showcase.ashdex.app");
+		expect(mode.siteOrigin).toBe("https://fiverr.hltools.tech");
+		expect(mode.ashdexOrigin).toBe("https://fiverr.ashdex.app");
 		expect(mode.forcedEnv).toEqual({
-			VITE_ASHDEX_URL: "https://showcase.ashdex.app",
+			VITE_ASHDEX_URL: "https://fiverr.ashdex.app",
 			VITE_ASHDEX_TESTNET_URL: "",
 			VITE_SUPABASE_URL: "",
 			VITE_SUPABASE_PUBLISHABLE_KEY: "",
-			VITE_CHAIN_1337_RPC_URL: "https://showcase.hltools.tech/rpc/1337",
+			VITE_CHAIN_1337_RPC_URL: "https://fiverr.hltools.tech/rpc/1337",
 		});
 	});
 

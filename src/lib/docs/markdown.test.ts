@@ -203,15 +203,15 @@ describe("No-contact mode in the docs", () => {
 		const md = await markdownOf(body, NO_CONTACT);
 		expect(md).toContain("- **One person**, alone.\n- **The rest.** Stays.");
 		expect(md).not.toMatch(/Open source|github|Write to us|ContactOnly/i);
-		expect(md).toContain("[Ashdex](https://showcase.ashdex.app)");
-		expect(md).not.toMatch(/(?<!showcase\.)ashdex\.app/);
+		expect(md).toContain("[Ashdex](https://fiverr.ashdex.app)");
+		expect(md).not.toMatch(/(?<!fiverr\.)ashdex\.app/);
 	});
 
 	it("leaves no link to the code or to Ashdex's normal site in any copy", async () => {
 		for (const p of PAGES) {
 			const md = await markdownOf(p.body, NO_CONTACT);
 			expect(md, p.file).not.toMatch(
-				/github\.com\/ashwin|(?<!showcase\.)(?<![a-z0-9-])(?:hltools\.tech|ashdex\.app)|Open source/i,
+				/github\.com\/ashwin|(?<!fiverr\.)(?<![a-z0-9-])(?:hltools\.tech|ashdex\.app)|Open source/i,
 			);
 		}
 	});

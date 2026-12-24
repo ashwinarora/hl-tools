@@ -1,7 +1,7 @@
 /**
  * No-contact mode: the one place the app learns about it.
  *
- * `NO_CONTACT=true` in the build environment gives the showcase deployment:
+ * `NO_CONTACT=true` in the build environment gives the Fiverr deployment:
  * nothing it serves leads to the owner (his GitHub, Discord, X, the normal
  * domains of his sites, a way to write to him), and every page is noindex.
  * Unset, or any other value, is the normal site, which must not change. The

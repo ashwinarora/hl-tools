@@ -33,7 +33,7 @@ describe("what every page loads", () => {
 		expect(SITE_ORIGIN).toBe(buildMode(process.env).siteOrigin);
 		expect(buildMode({}).siteOrigin).toBe("https://hltools.tech");
 		expect(buildMode({ NO_CONTACT: "true" }).siteOrigin).toBe(
-			"https://showcase.hltools.tech",
+			"https://fiverr.hltools.tech",
 		);
 	});
 
